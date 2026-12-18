@@ -242,7 +242,6 @@ export function getSections(engine: EngineId, capabilities?: EngineCapabilities)
       case 'mcp':
         return {
           ...section,
-          scoped: true,
           description: 'Servers and tools configured for Engine 2.',
           render: () => <PrimeMcpSection />
         }

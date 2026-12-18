@@ -81,7 +81,7 @@ index 96cdc7309..cebdbee76 100644
      );
  
 diff --git a/crates/pa-cli/tests/packaged_layout_e2e.rs b/crates/pa-cli/tests/packaged_layout_e2e.rs
-index 7433730dc..9b0ef03e3 100644
+index e686b9288..9003d642d 100644
 --- a/crates/pa-cli/tests/packaged_layout_e2e.rs
 +++ b/crates/pa-cli/tests/packaged_layout_e2e.rs
 @@ -64,6 +64,10 @@ fn packaged_binary_name() -> &'static str {
@@ -103,7 +103,18 @@ index 7433730dc..9b0ef03e3 100644
              .env("PRIME_AGENT_CODING_AGENT_DIR", &self.agent_dir)
              .env_remove("PI_PACKAGE_DIR")
              .env_remove("PRIME_AGENT_KERNEL_PYTHON")
-@@ -300,10 +305,9 @@ fn packaged_session_boots_kernel_without_pi_package_dir() {
+@@ -201,6 +206,10 @@ impl Sandbox {
+             .env_remove("PRIME_AGENT_CODING_AGENT_SESSION_DIR")
+             .env_remove("PRIME_API_KEY")
+             .current_dir(&self.cwd);
++        // Windows takes the account home from `USERPROFILE`, which points at this sandbox's home,
++        // so its account kernel venv is a scratch venv the cargo-launched refusal need not guard.
++        #[cfg(windows)]
++        command.env("PRIME_AGENT_REFUSE_ACCOUNT_KERNEL_VENV", "0");
+         command
+     }
+ }
+@@ -300,10 +309,9 @@ fn packaged_session_boots_kernel_without_pi_package_dir() {
      );
  }
  
@@ -116,7 +127,7 @@ index 7433730dc..9b0ef03e3 100644
      let _guard = serial_lock();
      let dir = tempfile::TempDir::new().expect("stage dir");
      let staged = dir.path();
-@@ -322,8 +326,8 @@ fn packaged_binary_reports_manifest_version() {
+@@ -322,8 +330,8 @@ fn packaged_binary_reports_manifest_version() {
      assert_eq!(output.status.code(), Some(0));
      assert_eq!(
          String::from_utf8_lossy(&output.stdout).trim(),
@@ -127,7 +138,7 @@ index 7433730dc..9b0ef03e3 100644
      );
  }
  
-@@ -402,7 +406,7 @@ fn hostile_child_assertions(staged: &Path) {
+@@ -474,7 +482,7 @@ fn hostile_child_assertions(staged: &Path) {
      assert_eq!(output.status.code(), Some(0));
      assert_eq!(
          String::from_utf8_lossy(&output.stdout).trim(),
@@ -136,7 +147,7 @@ index 7433730dc..9b0ef03e3 100644
          "the hostile PI_PACKAGE_DIR must not win: {}",
          String::from_utf8_lossy(&output.stderr)
      );
-@@ -688,6 +692,8 @@ fn packaging_dry_run_produces_artifact() {
+@@ -761,6 +769,8 @@ fn packaging_dry_run_produces_artifact() {
          .arg(tree.path())
          .arg("--binary")
          .arg(&staged_binary)
@@ -145,7 +156,7 @@ index 7433730dc..9b0ef03e3 100644
          .arg("--catalog-assets")
          .arg(assets.path())
          .arg("--out-dir")
-@@ -703,7 +709,7 @@ fn packaging_dry_run_produces_artifact() {
+@@ -776,7 +786,7 @@ fn packaging_dry_run_produces_artifact() {
          String::from_utf8_lossy(&result.stderr)
      );
  
@@ -155,7 +166,7 @@ index 7433730dc..9b0ef03e3 100644
          .path()
          .join(format!("prime-agent-{version}-{host_platform}"));
 diff --git a/crates/pa-cli/tests/print_runtime_e2e.rs b/crates/pa-cli/tests/print_runtime_e2e.rs
-index 748474873..71b6793d7 100644
+index b904953b1..aa5c84884 100644
 --- a/crates/pa-cli/tests/print_runtime_e2e.rs
 +++ b/crates/pa-cli/tests/print_runtime_e2e.rs
 @@ -16,12 +16,17 @@
@@ -176,7 +187,7 @@ index 748474873..71b6793d7 100644
          .env("PRIME_AGENT_AGENT_DIR", home.path().join("agent"))
          .env("PRIME_AGENT_FAUX_SCRIPT", script.to_string())
          .env_remove("RLM_DEPTH")
-@@ -114,6 +119,7 @@ fn run_in_home(
+@@ -151,6 +156,7 @@ fn run_in_home(
      let output = Command::new(bin)
          .args(args)
          .env("HOME", home)
@@ -184,7 +195,7 @@ index 748474873..71b6793d7 100644
          .env("PRIME_AGENT_FAUX_SCRIPT", script.to_string())
          // Keep the isolated HOME authoritative: ambient dir overrides stay out.
          .env_remove("PRIME_AGENT_CODING_AGENT_DIR")
-@@ -131,7 +137,7 @@ fn run_in_home(
+@@ -168,7 +174,7 @@ fn run_in_home(
  }
  
  fn session_files(home: &std::path::Path) -> Vec<std::path::PathBuf> {
@@ -193,7 +204,7 @@ index 748474873..71b6793d7 100644
      let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&dir)
          .map(|entries| {
              entries
-@@ -187,7 +193,8 @@ fn print_mode_goal_cap_reports_the_reason_and_exits_one() {
+@@ -224,7 +230,8 @@ fn print_mode_goal_cap_reports_the_reason_and_exits_one() {
  /// under the agent dir's `session-leases`).
  fn leased_session_files(home: &std::path::Path) -> Vec<String> {
      let mut leased = Vec::new();
@@ -203,7 +214,7 @@ index 748474873..71b6793d7 100644
          return leased;
      };
      for entry in entries.flatten() {
-@@ -387,7 +394,7 @@ fn print_mode_thinking_clamps_to_off_for_non_reasoning_models() {
+@@ -424,7 +431,7 @@ fn print_mode_thinking_clamps_to_off_for_non_reasoning_models() {
  
  /// Compaction settings into the isolated home's agent dir.
  fn write_compaction_settings(home: &std::path::Path, settings: &serde_json::Value) {
@@ -212,7 +223,7 @@ index 748474873..71b6793d7 100644
      std::fs::create_dir_all(&agent).unwrap();
      std::fs::write(agent.join("settings.json"), settings.to_string()).unwrap();
  }
-@@ -431,8 +438,8 @@ fn print_mode_overflow_compacts_retries_once_then_reports() {
+@@ -468,8 +475,8 @@ fn print_mode_overflow_compacts_retries_once_then_reports() {
              overflow_error(50),
          ]
      });
@@ -223,7 +234,7 @@ index 748474873..71b6793d7 100644
      let (stdout, stderr, code) = run_in_home(home.path(), &["-p", &seed, &probe], &script);
      assert_eq!(code, 1, "stderr: {stderr}");
      assert!(stdout.is_empty(), "stdout: {stdout}");
-@@ -487,8 +494,8 @@ fn print_mode_overflow_retry_recovers_the_turn() {
+@@ -524,8 +531,8 @@ fn print_mode_overflow_retry_recovers_the_turn() {
              r#"{"shouldRefine": false, "rationale": "one-off tool output"}"#,
          ]
      });
@@ -234,7 +245,7 @@ index 748474873..71b6793d7 100644
      let (stdout, stderr, code) = run_in_home(home.path(), &["-p", &seed, &probe], &script);
      assert_eq!(code, 0, "stderr: {stderr}");
      assert_eq!(stdout, "recovered reply\n");
-@@ -549,8 +556,8 @@ fn print_mode_overflow_json_streams_the_compaction_events() {
+@@ -586,8 +593,8 @@ fn print_mode_overflow_json_streams_the_compaction_events() {
              overflow_error(50),
          ]
      });
@@ -245,7 +256,7 @@ index 748474873..71b6793d7 100644
      let (stdout, stderr, code) = run_in_home(
          home.path(),
          &["--mode", "json", "-p", &seed, &probe],
-@@ -648,8 +655,8 @@ fn print_mode_stale_overflow_recovers_before_the_next_prompt_after_a_resume() {
+@@ -685,8 +692,8 @@ fn print_mode_stale_overflow_recovers_before_the_next_prompt_after_a_resume() {
      let script = serde_json::json!({
          "responses": [{"text": "seed reply"}, overflow_error(0)]
      });
@@ -256,28 +267,18 @@ index 748474873..71b6793d7 100644
      let (stdout, stderr, code) = run_in_home(home.path(), &["-p", &seed, &probe], &script);
      assert_eq!(code, 1, "stderr: {stderr}");
      assert!(stdout.is_empty());
-@@ -808,10 +815,17 @@ fn print_mode_json_streams_the_threshold_compaction_pair() {
-         }),
+@@ -846,7 +853,9 @@ fn print_mode_json_streams_the_threshold_compaction_pair() {
      );
      // The session-scoped faux cache counts the ~8.1k seed prompt as input
--    // plus cache-write tokens. It stays below the 23_808 ceiling (32k -
+     // plus cache-write tokens. It stays below the 23_808 ceiling (32k -
 -    // 4_096 output - 4_096 headroom); the crossing turn exceeds it.
-+    // plus cache-write tokens. It stays below the reserve ceiling (window -
 +    // 4_096 output - 4_096 headroom); the crossing turn exceeds it. Windows
-+    // caps a command line near 32 KiB, so it pairs a smaller crossing prompt
-+    // with a lower ceiling.
-+    let (context_window, crossing_bytes) = if cfg!(windows) {
-+        (27_000, 24_000)
-+    } else {
-+        (32_000, COMPACTION_PROMPT_BYTES)
-+    };
++    // caps a command line near 32 KiB, so its crossing turn is shorter.
++    let crossing_bytes = if cfg!(windows) { 28_000 } else { 48_000 };
      let script = serde_json::json!({
--        "contextWindow": 32000,
-+        "contextWindow": context_window,
+         "contextWindow": 32000,
          "responses": [
-             {"text": "seed reply"},
-             {"text": "crossing reply"},
-@@ -819,7 +833,7 @@ fn print_mode_json_streams_the_threshold_compaction_pair() {
+@@ -856,7 +865,7 @@ fn print_mode_json_streams_the_threshold_compaction_pair() {
          ]
      });
      let first = "seed turn".to_string();
@@ -286,7 +287,7 @@ index 748474873..71b6793d7 100644
      let (stdout, stderr, code) = run_in_home(
          home.path(),
          &["--mode", "json", "-p", &first, &second],
-@@ -885,6 +899,7 @@ fn run_in_home_cwd(
+@@ -922,6 +931,7 @@ fn run_in_home_cwd(
      let output = Command::new(bin)
          .args(args)
          .env("HOME", home)
@@ -294,7 +295,7 @@ index 748474873..71b6793d7 100644
          .env("PRIME_AGENT_FAUX_SCRIPT", script.to_string())
          .env_remove("PRIME_AGENT_CODING_AGENT_DIR")
          .env_remove("PRIME_AGENT_SESSION_DIR")
-@@ -942,8 +957,8 @@ fn print_mode_fork_copies_the_session_into_a_new_file() {
+@@ -979,8 +989,8 @@ fn print_mode_fork_copies_the_session_into_a_new_file() {
      let fork_entries = read_entries(fork);
      assert_ne!(fork_entries[0]["id"], session_id.as_str());
      assert_eq!(
@@ -305,7 +306,7 @@ index 748474873..71b6793d7 100644
      );
      let texts: Vec<&str> = fork_entries
          .iter()
-@@ -1013,8 +1028,8 @@ fn print_mode_fork_imports_a_global_session_into_this_cwd() {
+@@ -1050,8 +1060,8 @@ fn print_mode_fork_imports_a_global_session_into_this_cwd() {
          "the fork adopts the TARGET cwd"
      );
      assert_eq!(
@@ -316,7 +317,7 @@ index 748474873..71b6793d7 100644
      );
      let texts: Vec<&str> = fork_entries
          .iter()
-@@ -1031,7 +1046,7 @@ fn print_mode_fork_imports_a_global_session_into_this_cwd() {
+@@ -1068,7 +1078,7 @@ fn print_mode_fork_imports_a_global_session_into_this_cwd() {
  fn print_mode_fork_rejects_empty_sources_and_conflicting_flags() {
      let home = isolated_home();
      // An empty session file, addressed by path.
@@ -326,7 +327,7 @@ index 748474873..71b6793d7 100644
      let empty = sessions.join("empty-session.jsonl");
      std::fs::write(&empty, "").expect("empty session");
 diff --git a/crates/pa-cli/tests/rpc_mode_e2e.rs b/crates/pa-cli/tests/rpc_mode_e2e.rs
-index c1c9df549..deee562e6 100644
+index f10a284ca..6026a6c9c 100644
 --- a/crates/pa-cli/tests/rpc_mode_e2e.rs
 +++ b/crates/pa-cli/tests/rpc_mode_e2e.rs
 @@ -955,6 +955,7 @@ fn rpc_idle_session_runs_a_turn_on_a_background_bash_completion() {
@@ -401,10 +402,10 @@ index 1bb6b25cc..c6ccdb9be 100644
  
      #[test]
 diff --git a/crates/pa-core/src/packages/tests.rs b/crates/pa-core/src/packages/tests.rs
-index 105fd4e9f..14f670a42 100644
+index 5056d31f5..eca713267 100644
 --- a/crates/pa-core/src/packages/tests.rs
 +++ b/crates/pa-core/src/packages/tests.rs
-@@ -15,9 +15,17 @@ use crate::settings::SettingsManager;
+@@ -16,9 +16,17 @@ use crate::settings::SettingsManager;
  /// Minimal npm replacement: bash script with the fixture paths embedded, so
  /// parallel tests never share state. Logs every call to `<root>/npm.log`.
  fn write_npm_shim(dir: &Path) -> PathBuf {
@@ -425,7 +426,7 @@ index 105fd4e9f..14f670a42 100644
      std::fs::create_dir_all(&global_root).unwrap();
      std::fs::create_dir_all(Path::new(&fixtures).join("fake-pkg")).unwrap();
  
-@@ -34,7 +42,7 @@ fn write_npm_shim(dir: &Path) -> PathBuf {
+@@ -35,7 +43,7 @@ fn write_npm_shim(dir: &Path) -> PathBuf {
  
      let script = format!(
          r#"#!/usr/bin/env bash
@@ -434,7 +435,7 @@ index 105fd4e9f..14f670a42 100644
  CMD="$1"; shift
  VIEW_NAME="$1"
  SPECS=()
-@@ -123,7 +131,7 @@ impl Sandbox {
+@@ -124,7 +132,7 @@ impl Sandbox {
          std::fs::write(
              agent_dir.join("settings.json"),
              serde_json::to_string_pretty(&serde_json::json!({
@@ -489,10 +490,10 @@ index 9a9d3d8dd..679c2b24b 100644
  
      /// POSIX dispatcher semantics; the win32 sibling lives below (the dispatcher is
 diff --git a/crates/pa-core/tests/kernel_prewarm.rs b/crates/pa-core/tests/kernel_prewarm.rs
-index 9cf79139e..e966493ae 100644
+index 2c8ec4ddb..22b13771d 100644
 --- a/crates/pa-core/tests/kernel_prewarm.rs
 +++ b/crates/pa-core/tests/kernel_prewarm.rs
-@@ -221,6 +221,7 @@ async fn prewarmed_kernel_lands_compaction_notice_without_tool_use() {
+@@ -223,6 +223,7 @@ async fn prewarmed_kernel_lands_compaction_notice_without_tool_use() {
          }),
          "the notice must be durable"
      );
@@ -500,7 +501,7 @@ index 9cf79139e..e966493ae 100644
  }
  
  /// The TS depth gate: subagent sessions (rlmDepth > 0) keep the lazy
-@@ -294,6 +295,7 @@ async fn subagent_sessions_stay_lazy_despite_the_prewarm_flag() {
+@@ -298,6 +299,7 @@ async fn subagent_sessions_stay_lazy_despite_the_prewarm_flag() {
          );
          tokio::time::sleep(Duration::from_millis(500)).await;
      }
@@ -508,17 +509,17 @@ index 9cf79139e..e966493ae 100644
  }
  
  /// The live opt-out env is process-wide: the counters' switch test scrubs
-@@ -426,4 +428,5 @@ async fn an_off_switch_at_creation_keeps_the_prewarm_window_uncounted() {
+@@ -432,4 +434,5 @@ async fn an_off_switch_at_creation_keeps_the_prewarm_window_uncounted() {
          "the off-window prewarm boot never counted:\n{:?}",
          ended.properties
      );
 +    engine.dispose_kernel().await;
  }
 diff --git a/crates/pa-core/tests/kernel_snapshot_resume.rs b/crates/pa-core/tests/kernel_snapshot_resume.rs
-index 8bb00f605..c9dccca62 100644
+index c7904cca7..741f4eb34 100644
 --- a/crates/pa-core/tests/kernel_snapshot_resume.rs
 +++ b/crates/pa-core/tests/kernel_snapshot_resume.rs
-@@ -331,9 +331,9 @@ async fn session_end_then_resume_prewarms_and_revives_the_namespace() {
+@@ -334,9 +334,9 @@ async fn session_end_then_resume_prewarms_and_revives_the_namespace() {
          .canonicalize()
          .expect("canonicalize the fixture cwd");
      assert!(
@@ -532,11 +533,11 @@ index 8bb00f605..c9dccca62 100644
      );
      assert!(
 diff --git a/crates/pa-daemon/src/agent_engine/tests/autonomous.rs b/crates/pa-daemon/src/agent_engine/tests/autonomous.rs
-index 9f2b9742f..953182960 100644
+index 5f2f45542..fe3a8f0c6 100644
 --- a/crates/pa-daemon/src/agent_engine/tests/autonomous.rs
 +++ b/crates/pa-daemon/src/agent_engine/tests/autonomous.rs
-@@ -76,10 +76,7 @@ fn autonomous_gate_pass_and_failure_drive_the_loop() {
-         .unwrap_or_else(std::sync::PoisonError::into_inner);
+@@ -73,10 +73,7 @@ fn autonomous_limit_stops_the_run_without_a_row() {
+ fn autonomous_gate_pass_and_failure_drive_the_loop() {
      // The gate passes only on its second run (a counter file in the cwd).
      let dir = tempfile::TempDir::new().unwrap();
 -    let gate = format!(
@@ -547,41 +548,11 @@ index 9f2b9742f..953182960 100644
      let engine = std::sync::Arc::new(
          AgentSessionEngine::new(AgentEngineConfig {
              cwd: dir.path().to_path_buf(),
-diff --git a/crates/pa-daemon/src/rlm_children/usage_emit_tests.rs b/crates/pa-daemon/src/rlm_children/usage_emit_tests.rs
-index 9a250ba4a..c7782aae1 100644
---- a/crates/pa-daemon/src/rlm_children/usage_emit_tests.rs
-+++ b/crates/pa-daemon/src/rlm_children/usage_emit_tests.rs
-@@ -273,9 +273,9 @@ async fn reseed_lists_live_ledger_children_settled_and_bills_only_after_a_delive
-         .unwrap();
-     }
-     let spawn = |child_id: &str, parent: &str, child: &str| {
--        format!(
--            r#"{{"v":1,"op":"spawn","at":"2026-09-30T00:00:00Z","childId":"{child_id}","parent":"{parent}","child":"{child}","depth":1,"name":"{child_id}"}}"#
--        )
-+        json!({"v":1,"op":"spawn","at":"2026-09-30T00:00:00Z",
-+            "childId":child_id,"parent":parent,"child":child,"depth":1,"name":child_id})
-+        .to_string()
-     };
-     let ledger_path = crate::rlm_ledger::rlm_ledger_path(&agent, &daemon_sessions);
-     std::fs::create_dir_all(ledger_path.parent().expect("ledger dir")).unwrap();
-@@ -288,9 +288,9 @@ async fn reseed_lists_live_ledger_children_settled_and_bills_only_after_a_delive
-             spawn("sub-b", &parent_one, &child_two).as_str(),
-             spawn("sub-legacy", &parent_one, &child_legacy).as_str(),
-             spawn("sub-c", &parent_one, &child_three).as_str(),
--            format!(
--                r#"{{"v":1,"op":"delete","at":"2026-09-30T00:00:01Z","childId":"sub-c","child":"{child_three}","reason":"user"}}"#
--            )
-+            json!({"v":1,"op":"delete","at":"2026-09-30T00:00:01Z",
-+                "childId":"sub-c","child":child_three,"reason":"user"})
-+            .to_string()
-             .as_str(),
-             spawn("sub-d", &parent_two, &child_four).as_str(),
-         ]
 diff --git a/crates/pa-daemon/src/rlm_ledger/tests.rs b/crates/pa-daemon/src/rlm_ledger/tests.rs
-index 13871b0ca..f5b6f475b 100644
+index 8e8d1c4b4..271867a87 100644
 --- a/crates/pa-daemon/src/rlm_ledger/tests.rs
 +++ b/crates/pa-daemon/src/rlm_ledger/tests.rs
-@@ -28,9 +28,11 @@ fn legacy_registry_probe_reads_the_header_line_bounded() {
+@@ -27,9 +27,11 @@ fn legacy_registry_probe_reads_the_header_line_bounded() {
      fs::write(&parent, content).unwrap();
      let registry = legacy_registry_path(&parent).expect("registry path");
      assert!(
@@ -596,7 +567,7 @@ index 13871b0ca..f5b6f475b 100644
          "the header id resolves without reading the padded tail"
      );
  
-@@ -57,9 +59,11 @@ fn legacy_registry_probe_resolves_a_readable_header_over_a_corrupt_tail() {
+@@ -56,9 +58,11 @@ fn legacy_registry_probe_resolves_a_readable_header_over_a_corrupt_tail() {
      fs::write(&parent, bytes).unwrap();
      let registry = legacy_registry_path(&parent).expect("registry path over a corrupt tail");
      assert!(
@@ -611,7 +582,7 @@ index 13871b0ca..f5b6f475b 100644
          "a torn-write tail no longer masks the readable header"
      );
  }
-@@ -352,8 +356,8 @@ fn moved_edge_paths_resolve_through_the_session_id() {
+@@ -408,8 +412,8 @@ fn moved_edge_paths_resolve_through_the_session_id() {
      assert!(ledger.live_edges().unwrap().is_empty());
      let raw = ledger.edges(false).unwrap();
      assert_eq!(raw.len(), 1);
@@ -622,7 +593,7 @@ index 13871b0ca..f5b6f475b 100644
  }
  
  #[test]
-@@ -666,11 +670,11 @@ fn unknown_op_records_are_skipped_forward_compatible() {
+@@ -758,11 +762,11 @@ fn unknown_op_records_are_skipped_forward_compatible() {
      fs::write(
          &path,
          format!(
@@ -639,7 +610,7 @@ index 13871b0ca..f5b6f475b 100644
          ),
      )
      .unwrap();
-@@ -696,10 +700,10 @@ fn seeds_from_legacy_registries_once_and_atomically() {
+@@ -788,10 +792,10 @@ fn seeds_from_legacy_registries_once_and_atomically() {
      fs::write(&child, "{}").unwrap();
      fs::write(
          artifacts.join("rlm-subagents.jsonl"),
@@ -655,10 +626,10 @@ index 13871b0ca..f5b6f475b 100644
      .unwrap();
      let ledger = ledger_for(&dir);
 diff --git a/crates/pa-daemon/src/session_store_info_tests.rs b/crates/pa-daemon/src/session_store_info_tests.rs
-index 66968e0c8..3f9739093 100644
+index 449c25af9..938da97c7 100644
 --- a/crates/pa-daemon/src/session_store_info_tests.rs
 +++ b/crates/pa-daemon/src/session_store_info_tests.rs
-@@ -636,9 +636,15 @@ fn zero_usage_states_are_capped_by_count_not_only_the_usage_budget() {
+@@ -632,9 +632,15 @@ fn zero_usage_states_are_capped_by_count_not_only_the_usage_budget() {
          let info = read_session_info(&path).unwrap();
          assert_eq!(info.message_count, 1);
      }
@@ -677,10 +648,10 @@ index 66968e0c8..3f9739093 100644
          super::SESSION_SCAN_MAX_CACHED_STATES,
          cache.states.len(),
 diff --git a/crates/pa-daemon/src/supervisor/tests.rs b/crates/pa-daemon/src/supervisor/tests.rs
-index e35a5eb68..d03287693 100644
+index b1affac56..ae76ae1fd 100644
 --- a/crates/pa-daemon/src/supervisor/tests.rs
 +++ b/crates/pa-daemon/src/supervisor/tests.rs
-@@ -2271,7 +2271,11 @@ async fn a_ledger_delete_never_tombstones_an_unrelated_edge_sharing_the_child_id
+@@ -2467,7 +2467,11 @@ async fn a_ledger_delete_never_tombstones_an_unrelated_edge_sharing_the_child_id
          1,
          "the unrelated edge sharing the child id must stay live: {live:?}"
      );
@@ -693,7 +664,7 @@ index e35a5eb68..d03287693 100644
  }
  
  #[tokio::test]
-@@ -2584,7 +2588,9 @@ async fn a_restarted_supervisors_registration_seeds_the_roster_family() {
+@@ -2783,7 +2787,9 @@ async fn a_restarted_supervisors_registration_seeds_the_roster_family() {
      assert_eq!(row.summary["rlmChildId"], "sub-9");
      assert_eq!(
          row.summary["parentSessionPath"],
@@ -705,10 +676,10 @@ index e35a5eb68..d03287693 100644
      assert_eq!(row.summary["runtimeKind"], "subagent");
      assert_eq!(row.worker_id, None, "the seeded row, never a worker's");
 diff --git a/crates/pa-daemon/src/supervisor_roster_seed.rs b/crates/pa-daemon/src/supervisor_roster_seed.rs
-index ef9fa19be..c83dd7442 100644
+index 5a76ceb07..8d2b016bc 100644
 --- a/crates/pa-daemon/src/supervisor_roster_seed.rs
 +++ b/crates/pa-daemon/src/supervisor_roster_seed.rs
-@@ -865,7 +865,9 @@ pub(crate) mod tests {
+@@ -809,7 +809,9 @@ pub(crate) mod tests {
          );
          assert_eq!(
              immediate.summary["cwd"],
@@ -720,19 +691,10 @@ index ef9fa19be..c83dd7442 100644
          );
          assert!(immediate.summary.get("model").is_none());
 diff --git a/crates/pa-daemon/src/worker/tests/abort_boundary_tests.rs b/crates/pa-daemon/src/worker/tests/abort_boundary_tests.rs
-index 700e46e53..026163307 100644
+index 7bcbe5bd6..30e39edf3 100644
 --- a/crates/pa-daemon/src/worker/tests/abort_boundary_tests.rs
 +++ b/crates/pa-daemon/src/worker/tests/abort_boundary_tests.rs
-@@ -117,7 +117,7 @@ async fn abort_and_send_queued_delivers_the_parked_queue_at_the_boundary() {
-     let created = worker
-         .dispatch(
-             "create",
--            &json!({ "noSession": true, "cwd": "/tmp", "name": "abort-send" }),
-+            &json!({ "noSession": true, "cwd": dir.to_string_lossy(), "name": "abort-send" }),
-         )
-         .await;
-     assert!(created.success, "create failed: {created:?}");
-@@ -249,6 +249,8 @@ async fn abort_and_send_queued_delivers_the_parked_queue_at_the_boundary() {
+@@ -248,6 +248,8 @@ async fn abort_and_send_queued_delivers_the_parked_queue_at_the_boundary() {
          !worker.core.lock().unwrap().queued_input_suspended,
          "the abort-and-send suspension never cleared"
      );
@@ -741,7 +703,7 @@ index 700e46e53..026163307 100644
      let _ = std::fs::remove_dir_all(&dir);
  }
  
-@@ -302,7 +304,7 @@ async fn abort_and_send_queued_with_only_follow_ups_starts_the_oldest() {
+@@ -297,7 +299,7 @@ async fn abort_and_send_queued_with_only_follow_ups_starts_the_oldest() {
      let created = worker
          .dispatch(
              "create",
@@ -750,7 +712,7 @@ index 700e46e53..026163307 100644
          )
          .await;
      assert!(created.success, "create failed: {created:?}");
-@@ -463,6 +465,8 @@ async fn abort_and_send_queued_with_only_follow_ups_starts_the_oldest() {
+@@ -458,6 +460,8 @@ async fn abort_and_send_queued_with_only_follow_ups_starts_the_oldest() {
              "the resume never cleared the suspension"
          );
      }
@@ -760,10 +722,10 @@ index 700e46e53..026163307 100644
  }
  
 diff --git a/crates/pa-daemon/src/worker/tests/goal_tests.rs b/crates/pa-daemon/src/worker/tests/goal_tests.rs
-index 460933b8c..f8591a8fb 100644
+index ca2010541..af58f16b8 100644
 --- a/crates/pa-daemon/src/worker/tests/goal_tests.rs
 +++ b/crates/pa-daemon/src/worker/tests/goal_tests.rs
-@@ -221,7 +221,7 @@ async fn goal_turn_end_loop_runs_to_completion() {
+@@ -217,7 +217,7 @@ async fn goal_turn_end_loop_runs_to_completion() {
      let created = worker
          .dispatch(
              "create",
@@ -772,7 +734,7 @@ index 460933b8c..f8591a8fb 100644
          )
          .await;
      assert!(created.success, "create failed: {created:?}");
-@@ -314,6 +314,8 @@ async fn goal_turn_end_loop_runs_to_completion() {
+@@ -312,6 +312,8 @@ async fn goal_turn_end_loop_runs_to_completion() {
          )
          .await;
      assert!(plain.success, "a post-goal prompt failed: {plain:?}");
@@ -780,12 +742,12 @@ index 460933b8c..f8591a8fb 100644
 +    assert!(closed.success, "shutdown failed: {closed:?}");
  }
  
- #[allow(clippy::await_holding_lock)] // the faux registry is process-global: the guard must span the async flow
+ #[tokio::test]
 diff --git a/crates/pa-daemon/src/worker/tests/kill_broadcast_tests.rs b/crates/pa-daemon/src/worker/tests/kill_broadcast_tests.rs
-index f564b241a..396a8a54a 100644
+index 7f4ad8283..c09875e42 100644
 --- a/crates/pa-daemon/src/worker/tests/kill_broadcast_tests.rs
 +++ b/crates/pa-daemon/src/worker/tests/kill_broadcast_tests.rs
-@@ -32,7 +32,7 @@ async fn aborted_turn_row_broadcasts_and_persists_through_the_worker_gate() {
+@@ -28,7 +28,7 @@ async fn aborted_turn_row_broadcasts_and_persists_through_the_worker_gate() {
      let created = worker
          .dispatch(
              "create",
@@ -794,7 +756,7 @@ index f564b241a..396a8a54a 100644
          )
          .await;
      assert!(created.success, "create failed: {created:?}");
-@@ -174,6 +174,8 @@ async fn aborted_turn_row_broadcasts_and_persists_through_the_worker_gate() {
+@@ -170,6 +170,8 @@ async fn aborted_turn_row_broadcasts_and_persists_through_the_worker_gate() {
          goal_before["continuationsUsed"]
      );
      assert_eq!(goal_after["objective"], goal_before["objective"]);
@@ -803,7 +765,7 @@ index f564b241a..396a8a54a 100644
  }
  
  /// The job's cancel is durable and the file archives, so no scheduled wake
-@@ -281,7 +283,7 @@ async fn kill_cancels_a_mid_provider_wait_turn_and_surfaces_the_aborted_row() {
+@@ -269,7 +271,7 @@ async fn kill_cancels_a_mid_provider_wait_turn_and_surfaces_the_aborted_row() {
      let created = worker
          .dispatch(
              "create",
@@ -812,7 +774,7 @@ index f564b241a..396a8a54a 100644
          )
          .await;
      assert!(created.success, "create failed: {created:?}");
-@@ -425,7 +427,7 @@ async fn compact_interrupt_swallows_the_aborted_row() {
+@@ -409,7 +411,7 @@ async fn compact_interrupt_swallows_the_aborted_row() {
      let created = worker
          .dispatch(
              "create",
@@ -821,7 +783,7 @@ index f564b241a..396a8a54a 100644
          )
          .await;
      assert!(created.success, "create failed: {created:?}");
-@@ -494,4 +496,6 @@ async fn compact_interrupt_swallows_the_aborted_row() {
+@@ -483,4 +485,6 @@ async fn compact_interrupt_swallows_the_aborted_row() {
          aborted_store_rows, 0,
          "the compact path never persists the aborted row"
      );
@@ -829,10 +791,10 @@ index f564b241a..396a8a54a 100644
 +    assert!(closed.success, "shutdown failed: {closed:?}");
  }
 diff --git a/crates/pa-daemon/src/worker/turn_stream_tests/queue.rs b/crates/pa-daemon/src/worker/turn_stream_tests/queue.rs
-index 7114efb5e..8b096203c 100644
+index f197495d5..f34ca913d 100644
 --- a/crates/pa-daemon/src/worker/turn_stream_tests/queue.rs
 +++ b/crates/pa-daemon/src/worker/turn_stream_tests/queue.rs
-@@ -440,7 +440,7 @@ async fn abort_and_send_queued_delivers_the_steering_batch_then_the_follow_ups()
+@@ -436,7 +436,7 @@ async fn abort_and_send_queued_delivers_the_steering_batch_then_the_follow_ups()
      let created = worker
          .dispatch(
              "create",
@@ -841,7 +803,7 @@ index 7114efb5e..8b096203c 100644
          )
          .await;
      assert!(created.success, "create failed: {created:?}");
-@@ -598,6 +598,8 @@ async fn abort_and_send_queued_delivers_the_steering_batch_then_the_follow_ups()
+@@ -592,6 +592,8 @@ async fn abort_and_send_queued_delivers_the_steering_batch_then_the_follow_ups()
              "the default mode is the batched-at-the-boundary product default"
          );
      }
@@ -850,7 +812,7 @@ index 7114efb5e..8b096203c 100644
      let _ = std::fs::remove_dir_all(&dir);
  }
  
-@@ -631,7 +633,7 @@ async fn abort_and_send_queued_acks_before_the_follow_up_delivery() {
+@@ -621,7 +623,7 @@ async fn abort_and_send_queued_acks_before_the_follow_up_delivery() {
      let created = worker
          .dispatch(
              "create",
@@ -859,7 +821,7 @@ index 7114efb5e..8b096203c 100644
          )
          .await;
      assert!(created.success, "create failed: {created:?}");
-@@ -761,6 +763,8 @@ async fn abort_and_send_queued_acks_before_the_follow_up_delivery() {
+@@ -751,6 +753,8 @@ async fn abort_and_send_queued_acks_before_the_follow_up_delivery() {
          ],
          "the follow-up row survived the bare abort exactly once: {texts:?}"
      );
@@ -869,10 +831,10 @@ index 7114efb5e..8b096203c 100644
  }
  
 diff --git a/crates/pa-tui/src/session_open_error.rs b/crates/pa-tui/src/session_open_error.rs
-index 8847b31bd..162d48e17 100644
+index f74a3eea5..d2d4a2e95 100644
 --- a/crates/pa-tui/src/session_open_error.rs
 +++ b/crates/pa-tui/src/session_open_error.rs
-@@ -272,7 +272,12 @@ mod tests {
+@@ -280,7 +280,12 @@ mod tests {
              file.display()
          )));
          assert!(text.contains("Holder: session holder-1 \u{201c}lane work\u{201d} \u{b7} cwd /w"));
@@ -886,7 +848,7 @@ index 8847b31bd..162d48e17 100644
          assert!(text.contains("the file unlocks when that session exits"));
      }
  
-@@ -285,9 +290,12 @@ mod tests {
+@@ -293,9 +298,12 @@ mod tests {
              model: None,
          };
          let text = already_active_error(&holder, Path::new("/s/a.jsonl"));
@@ -901,7 +863,7 @@ index 8847b31bd..162d48e17 100644
      }
  
      #[test]
-@@ -381,10 +389,12 @@ mod decorate_tests {
+@@ -406,10 +414,12 @@ mod decorate_tests {
              text.contains("Holder: session abc123 \u{201c}lane work\u{201d} \u{b7} cwd /w"),
              "{text}"
          );
@@ -918,7 +880,7 @@ index 8847b31bd..162d48e17 100644
      }
  
      /// A session-id holder the roster cannot see gets guidance that never
-@@ -414,8 +424,7 @@ mod decorate_tests {
+@@ -439,8 +449,7 @@ mod decorate_tests {
      /// break the suggestion (or smuggle a second argument into it).
      #[test]
      fn the_resume_suggestion_quotes_a_hostile_holder_id() {
@@ -928,7 +890,7 @@ index 8847b31bd..162d48e17 100644
          let holder = SessionHolder {
              id: "245ddb974b6d; rm -rf /".to_string(),
              name: None,
-@@ -425,10 +434,12 @@ mod decorate_tests {
+@@ -450,10 +459,12 @@ mod decorate_tests {
          let original = "Session is already active in 245ddb974b6d; rm -rf /: /tmp/s.jsonl";
          let text =
              decorate_interactive_refusal(original, Some(holder.clone()), "245ddb974b6d; rm -rf /");
@@ -945,7 +907,7 @@ index 8847b31bd..162d48e17 100644
          assert!(
              !text.contains("--resume 245ddb974b6d;"),
              "no unquoted splice survives: {text}"
-@@ -436,16 +447,17 @@ mod decorate_tests {
+@@ -461,16 +472,17 @@ mod decorate_tests {
          // The print-mode refusal quotes the same way.
          let printed = already_active_error(&holder, Path::new("/tmp/s.jsonl"));
          assert!(

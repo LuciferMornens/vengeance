@@ -20,7 +20,7 @@ import { primeHelperPath } from './helper'
 import { getPrimeAgentDir } from './locate'
 
 const HELPER_PROTOCOL = 1
-const HELPER_REVISION = 'ea9d9602ec0938d9e454e8963107cd85af1565c6'
+const HELPER_REVISION = '821925f705ce9f20ac8a9d5a0ff1ec834d89d01c'
 const START_TIMEOUT_MS = 15_000
 const LOGIN_TIMEOUT_MS = 20 * 60_000
 const HELPER_STOP_TIMEOUT_MS = 1_000

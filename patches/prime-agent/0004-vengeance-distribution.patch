@@ -13,10 +13,10 @@ index 7c820e989..42810da26 100644
                  .ok()
                  .as_deref()
 diff --git a/crates/pa-cli/src/config.rs b/crates/pa-cli/src/config.rs
-index 61442befa..75f679823 100644
+index 09b81e5a9..f9fa43c0b 100644
 --- a/crates/pa-cli/src/config.rs
 +++ b/crates/pa-cli/src/config.rs
-@@ -46,10 +46,16 @@ pub const ENV_LEGACY_SESSION_DIR: &str = "PRIME_AGENT_CODING_AGENT_SESSION_DIR";
+@@ -50,10 +50,16 @@ pub const ENV_LEGACY_SESSION_DIR: &str = "PRIME_AGENT_CODING_AGENT_SESSION_DIR";
  /// overrides it.
  pub const VERSION: &str = env!("CARGO_PKG_VERSION");
  
@@ -34,7 +34,7 @@ index 61442befa..75f679823 100644
          Some(version) => version,
          None => crate::config::VERSION.to_string(),
 diff --git a/crates/pa-cli/src/installer_update.rs b/crates/pa-cli/src/installer_update.rs
-index 0ecbbdd22..5e9bb5acb 100644
+index 67acc11a1..0cd57b798 100644
 --- a/crates/pa-cli/src/installer_update.rs
 +++ b/crates/pa-cli/src/installer_update.rs
 @@ -84,6 +84,10 @@ pub fn requested_installer_channel(flag: Option<UpdateChannel>) -> &'static str

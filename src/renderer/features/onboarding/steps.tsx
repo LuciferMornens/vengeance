@@ -20,7 +20,7 @@ import { useApp } from '../../store/app'
 import { useShownWorkspaces } from '../../store/shown-workspaces'
 import { Button, ListRow, Select, Spinner } from '../../ui'
 import { LoginDialog, useLoginFlow } from '../settings/auth-flow'
-import { providerName, signInPlan } from '../settings/provider-name'
+import { CODEX_PROVIDER, providerName, signInPlan } from '../settings/provider-name'
 import { providerUsable, SIGN_IN_EXPIRED, signInExpired } from '../settings/provider-status'
 import { ProviderAvatar } from '../settings/sections/providers'
 import { useSettings } from '../settings/store'
@@ -137,9 +137,9 @@ export function EngineStep({
 const FEATURED = ['anthropic', 'openai', 'github-copilot']
 const FEATURED_COUNT = 4
 
-/** The engine keeps superseded providers for existing users and marks them in the name ("OpenAI Codex (legacy)"). */
+/** The Engine keeps its Codex sign-in for existing users; Sign in with ChatGPT on OpenAI supersedes it. */
 function isLegacy(p: ProviderInfo): boolean {
-  return /\(legacy\)/i.test(p.name)
+  return p.id === CODEX_PROVIDER
 }
 
 export function ProviderStep({ onNext }: { onNext: () => void }) {

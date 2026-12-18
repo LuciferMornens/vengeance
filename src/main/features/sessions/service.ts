@@ -67,8 +67,9 @@ export async function prewarmSessionFiles(overridePath: string | null): Promise<
   )
 }
 
-async function openSession(overridePath: string | null, path: string) {
-  return (await piSessions(overridePath)).SessionManager.open(path)
+/** `sessionDir` is where the engine creates sessions branched from this one; without it, the cwd's default. */
+async function openSession(overridePath: string | null, path: string, sessionDir?: string) {
+  return (await piSessions(overridePath)).SessionManager.open(path, sessionDir)
 }
 
 /** pi's env override for session storage (`PI_CODING_AGENT_SESSION_DIR`, see docs/sessions.md). */
@@ -158,11 +159,15 @@ export function assertSessionFile(storage: SessionStorage, path: string): void {
 }
 
 /** Throw unless `path` is a session file in a folder the engine stores sessions in. */
-async function assertStoredSession(overridePath: string | null, path: string): Promise<void> {
+async function assertStoredSession(
+  overridePath: string | null,
+  path: string
+): Promise<{ storage: SessionStorage; header: PiSessionHeader }> {
   const storage = await sessionStorage(overridePath)
   const header = await readSessionHeader(path)
   if (header.cwd) rememberedCustomDir(storage, header.cwd)
   assertSessionFile(storage, path)
+  return { storage, header }
 }
 
 // ─── Listing ─────────────────────────────────────────────────────────────────
@@ -376,8 +381,11 @@ export async function branchSession(
   path: string,
   entryId: string
 ): Promise<string> {
-  await assertStoredSession(overridePath, path)
-  const created = (await openSession(overridePath, path)).createBranchedSession(entryId)
+  const { storage, header } = await assertStoredSession(overridePath, path)
+  // The branch goes where the engine starts new sessions in the session's workspace, as it does when it
+  // resumes this session: its custom session folder, or the workspace's default folder.
+  const sessionDir = header.cwd ? sessionDirFor(storage, header.cwd) : dirname(path)
+  const created = (await openSession(overridePath, path, sessionDir)).createBranchedSession(entryId)
   if (!created) throw new Error('The engine did not create a session file')
   return created
 }
@@ -517,6 +525,8 @@ export async function exportSessionWithCli(
 const WATCH_DEBOUNCE_MS = 350
 /** How often a root that cannot be watched is compared for changed session files. */
 const POLL_INTERVAL_MS = 10_000
+/** How often a root that cannot be read, as when it is missing, is looked for: a failed read costs next to nothing. */
+const MISSING_POLL_INTERVAL_MS = 1000
 /** Folder levels below a sessions root that hold session files: `--<cwd>--/<parent>/<run id>/run-<n>` (subagents). */
 const SESSION_FOLDER_DEPTH = 4
 
@@ -554,8 +564,10 @@ export class SessionsWatcher {
       if (!roots.has(root)) this.closeRoot(root)
     }
     for (const root of roots) {
-      if (this.roots.has(root) || !existsSync(root)) continue
-      this.watchRoot(root)
+      if (this.roots.has(root)) continue
+      // The engine creates its sessions folder with the first session file: until then the root is polled.
+      if (existsSync(root)) this.watchRoot(root)
+      else this.pollRoot(root)
     }
   }
 
@@ -567,7 +579,7 @@ export class SessionsWatcher {
         (event, file) => {
           if (event === 'rename' && !existsSync(root)) {
             // The root itself was removed (Windows keeps reporting renames for it): poll it until it is back.
-            this.pollRoot(root, new Error('the folder was removed'))
+            this.pollRoot(root)
             this.onChange(root)
             return
           }
@@ -589,19 +601,21 @@ export class SessionsWatcher {
   }
 
   /**
-   * A root the system will not watch (Linux runs out of inotify watches: ENOSPC) or that was removed is compared every
-   * POLL_INTERVAL_MS instead, so its list still follows new and removed sessions. A root that could not be read is
-   * watched again once it is back.
+   * A root that is missing (not created yet, or removed) or that the system will not watch (`error`: Linux runs out of
+   * inotify watches, ENOSPC) is compared every POLL_INTERVAL_MS instead, so its list still follows new and removed
+   * sessions. A root that cannot be read is looked for every MISSING_POLL_INTERVAL_MS and watched once it is there.
    */
-  private pollRoot(root: string, error: unknown): void {
+  private pollRoot(root: string, error?: unknown): void {
     this.closeRoot(root)
-    console.warn(
-      `[vengeance] cannot watch ${root} (${(error as Error).message}); checking it every ${POLL_INTERVAL_MS / 1000} s`
-    )
+    if (error) {
+      console.warn(
+        `[vengeance] cannot watch ${root} (${(error as Error).message}); checking it every ${POLL_INTERVAL_MS / 1000} s`
+      )
+    }
     const watched: WatchedSessionsRoot = { watcher: null, poll: null, timer: null }
     this.roots.set(root, watched)
-    /** Undefined before the first comparison; null while the root cannot be read. */
-    let signature: string | null | undefined
+    /** Null while the root cannot be read, as when it is missing; undefined before the first comparison of another. */
+    let signature: string | null | undefined = error ? undefined : null
     const compare = async (): Promise<void> => {
       const next = await sessionFilesSignature(root).catch(() => null)
       if (this.roots.get(root) !== watched) return
@@ -612,7 +626,10 @@ export class SessionsWatcher {
         return
       }
       signature = next
-      watched.poll = setTimeout(() => void compare(), POLL_INTERVAL_MS)
+      watched.poll = setTimeout(
+        () => void compare(),
+        next === null ? MISSING_POLL_INTERVAL_MS : POLL_INTERVAL_MS
+      )
     }
     void compare()
   }

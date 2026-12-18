@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { FAKE_MODELS, FAKE_PROVIDER } from '../lib/agent-dir.mjs'
 import { launchApp, reportShotsDir } from '../lib/app.mjs'
@@ -122,6 +122,15 @@ async function closeSavedSession(name, engine) {
   const descriptor = (await application.invoke('engine:list')).find(
     (entry) => entry.agentId === active.id
   )
+  if (engine === 'prime') {
+    // Engine 2 lets a starting kernel finish before it stops the session, and the first start in
+    // this suite's new kernel environment installs it: past half a minute, the stop times out.
+    await until(
+      async () =>
+        (await application.invoke('engine:bridge', active.id, { op: 'mcp' }, undefined))?.live,
+      'the saved session kernel is running'
+    )
+  }
   const row = application.page
     .locator('section[aria-label="Open sessions"]')
     .locator('[data-session-row]', { hasText: name })
@@ -158,12 +167,14 @@ async function verifyHistory(engine, cwd, path, answer) {
 }
 
 async function recoverHistory(engine) {
-  const sessionDirectory = fixture.root.path(`${engine}-custom-history`)
+  const projectStorage = fixture.root.path(`${engine}-custom-history`)
+  // A repository's settings never choose Engine 2's storage: its global setting does.
+  const sessionDirectory = engine === 'pi' ? projectStorage : fixture.sessionDirectory
   const projectSettings =
     engine === 'pi' ? join('.pi', 'settings.json') : join('.prime', 'agent', 'settings.json')
   const workspace = await fixture.root.folder(`${engine}-history`, {
     'README.md': '# History\n',
-    [projectSettings]: { sessionDir: sessionDirectory }
+    [projectSettings]: { sessionDir: projectStorage }
   })
   const otherWorkspace = await fixture.root.folder(`${engine}-other`)
   const targetWorkspace = await fixture.root.folder(`${engine}-relocated`)
@@ -183,7 +194,13 @@ async function recoverHistory(engine) {
   await application.waitForSettle()
   const original = await application.rpc({ type: 'get_state' })
   const originalPath = original.sessionFile
-  assert.ok(isInside(sessionDirectory, originalPath), 'the native project storage setting applies')
+  assert.ok(
+    isInside(sessionDirectory, originalPath),
+    `the native ${engine === 'pi' ? 'project' : 'global'} storage setting applies`
+  )
+  if (engine === 'prime') {
+    await assert.rejects(stat(projectStorage), { code: 'ENOENT' }, 'project storage stays unused')
+  }
 
   await check(`${engine}: reopen historical transcript from another workspace`, async () => {
     await closeSavedSession(name, engine)

@@ -98,7 +98,10 @@ export async function compactionFixture(engine, subscription, externalServer) {
         defaultThinkingLevel: 'low',
         compaction: { enabled: true, keepRecentTokens: 1, reserveTokens: 8192 },
         retry: { enabled: false },
-        telemetry: { enabled: false }
+        telemetry: { enabled: false },
+        // Engine 2 reviews its harness after a compaction in a child session that runs its own turn,
+        // and a runtime restart refuses until that child has finished and left.
+        ...(engine === 'prime' ? { autoRefine: { enabled: false } } : {})
       })
     )
     server.setAccountModels?.([MODEL])

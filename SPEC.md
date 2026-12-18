@@ -296,8 +296,9 @@ collapsible body. Per tool:
 
 - Auto-growing textarea (1→12 lines), placeholder rotates helpful hints. Enter = send, Shift+Enter = newline.
 - While agent runs: Enter = **steer**, Alt+Enter = **follow-up** (show both via a split send button), queued
-  messages displayed as chips above composer (removable via clear_queue semantics), Esc (twice) / stop button =
-  abort.
+  messages displayed as chips above composer (removable via clear_queue semantics; Engine 2 removes only the
+  user's rows, and rows it queues itself, such as agent inbox notices, show as a count), Esc (twice) / stop
+  button = abort.
 - `/` opens slash-command menu (from `get_commands`: extension commands, prompt templates, skills, built-ins
   that RPC supports), `@` opens file mention picker (fuzzy, from `sys:list-files`), `!` prefix runs bash via RPC
   `bash` command and shows it in transcript.
@@ -306,7 +307,9 @@ collapsible body. Per tool:
   Engine sends the message without them; Engine 2 refuses it unless its `imageModel` names a signed-in
   model that reads images, which then answers. Engine 2 settles a turn it refuses before the agent loop
   runs with a bare `turn_end` carrying only the error; the adapter reports it as `turn_failed`, and the
-  transcript shows it as an error card under the message until the next entry or run.
+  transcript ends with it as an error card until the next entry or run, also when the session has no other
+  entry. Engine 2 records a message only once it admits it, so a refused message leaves no row: it returns
+  to the composer with its images unless something was typed there meanwhile.
 - Footer row inside composer: model pill, thinking level, attachment button, context ring mini, keyboard hint.
 - **MCP chip** in the row above the composer when the conversation has MCP servers or MCP configuration
   errors: connected out of total (`not started` while Engine 2 has not opened them, `config error` for
@@ -619,9 +622,11 @@ macOS traffic lights or Electron's Linux caption buttons. Gate 4 is not part of 
   extension dialogs or per-project trust decisions; those controls must not be offered for Prime.
 - Settings requests explicitly identify their backend. pi's global directory is resolved through
   `PI_CODING_AGENT_DIR` or its native default. Prime's is `PRIME_AGENT_CODING_AGENT_DIR` or
-  `~/.prime/agent`; Prime project settings live in `.prime/agent/settings.json`. Model, auth, launch-default,
-  environment and trust state remain backend-specific. Never copy credentials or silently fall back to
-  the other backend's configuration.
+  `~/.prime/agent`; Prime project settings live in `.prime/agent/settings.json`. Prime reads session storage,
+  executables, packages, MCP servers and account-wide choices from its global settings only: a project's
+  values for them are marked as ignored, and its package and MCP entries are listed as not loaded, with
+  removal as their only action. Model, auth, launch-default, environment and trust state remain
+  backend-specific. Never copy credentials or silently fall back to the other backend's configuration.
 - Preserve unknown native JSON keys and mask secrets before renderer delivery. Configuration writes use
   atomic transactions and the native account-store lock where applicable. Resource discovery and package
   management use that backend's public APIs and CLI commands rather than assuming pi package semantics.
@@ -708,7 +713,7 @@ macOS traffic lights or Electron's Linux caption buttons. Gate 4 is not part of 
   Prime account store. Other provider keys use that store directly; MCP static tokens use the native
   daemon command. Authentication must not borrow pi provider implementations or account files.
 - `resources/prime-auth` contains the small native helper's source, checked-in Cargo lockfile and notices.
-  Its upstream revision is pinned to `763094e1b6a7c17450ee8399b06cda1853847ca5`; the main process validates
+  Its upstream revision is pinned to `821925f705ce9f20ac8a9d5a0ff1ec834d89d01c`; the main process validates
   protocol version 1 and this revision before beginning a sign-in. Updating the installed Prime engine
   does not implicitly update the helper's linked native implementation. A helper upgrade requires an
   explicit source/lockfile/protocol review and a Vengeance rebuild.

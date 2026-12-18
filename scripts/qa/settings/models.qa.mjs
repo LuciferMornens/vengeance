@@ -27,6 +27,13 @@ import {
 
 /** pi-ai DEFAULT_THINKING_BUDGETS (api/simple-options.js). */
 const BUDGET = { minimal: 1024, low: 2048, medium: 8192, high: 16384 }
+/** `notices` as the Engine migrates `showCacheMissNotices: true`. */
+const NOTICES = {
+  cacheMisses: true,
+  cacheWarming: true,
+  compactionCosts: true,
+  reasoningDrops: true
+}
 
 await runSuite(
   'settings-models',
@@ -198,14 +205,24 @@ await runSuite(
       await app.page.getByText('Visible reasoning.').waitFor()
     })
 
-    await step('Cache notices and cache warming round-trip to settings.json', async () => {
-      await openSettings(app, 'Models')
-      await setSwitch(app, 'showCacheMissNotices', true)
-      await waitForJsonValue(settingsPath, 'showCacheMissNotices', true)
-      await choose(app, 'cacheWarming', 'Off')
-      await waitForJsonValue(settingsPath, 'cacheWarming', 'off')
-      await app.screenshot('settings-models')
-    })
+    await step(
+      'the legacy cache notices switch shows as four notices, and they round-trip to settings.json',
+      async () => {
+        await openSettings(app, 'Models')
+        for (const key of Object.keys(NOTICES)) {
+          const control = settingRow(app, `notices.${key}`).getByRole('switch')
+          assert.equal(await control.getAttribute('aria-checked'), 'true', `${key} follows it`)
+        }
+        await setSwitch(app, 'notices.cacheMisses', false)
+        const data = await waitForJsonValue(settingsPath, 'notices.cacheMisses', false)
+        assert.deepEqual(data.notices, { ...NOTICES, cacheMisses: false })
+        assert.equal('showCacheMissNotices' in data, false, 'the legacy key moved into notices')
+        await choose(app, 'cacheWarming', 'Off')
+        await waitForJsonValue(settingsPath, 'cacheWarming', 'off')
+        await app.screenshot('settings-models')
+      }
+    )
   },
-  { launch: LAUNCH }
+  // Written by Engines before 1.6.1, which moved it into `notices`.
+  { launch: LAUNCH, agentDir: { settings: { showCacheMissNotices: true } } }
 )

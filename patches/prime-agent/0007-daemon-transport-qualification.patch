@@ -1,5 +1,5 @@
 diff --git a/crates/pa-cli/tests/acp_mode_e2e.rs b/crates/pa-cli/tests/acp_mode_e2e.rs
-index 7bc9a6109..b1a098ff1 100644
+index ed1639d54..c789a0986 100644
 --- a/crates/pa-cli/tests/acp_mode_e2e.rs
 +++ b/crates/pa-cli/tests/acp_mode_e2e.rs
 @@ -34,7 +34,7 @@ struct AcpChild {
@@ -36,7 +36,7 @@ index 7bc9a6109..b1a098ff1 100644
              socket,
          }
      }
-@@ -257,15 +264,14 @@ impl Drop for AcpChild {
+@@ -274,15 +281,14 @@ impl Drop for AcpChild {
      fn drop(&mut self) {
          let _ = self.child.kill();
          let _ = self.child.wait();
@@ -56,7 +56,7 @@ index 7bc9a6109..b1a098ff1 100644
      }
  }
  
-@@ -464,7 +470,7 @@ fn acp_cwd_mismatch_is_reported_not_adopted() {
+@@ -487,7 +493,7 @@ fn acp_cwd_mismatch_is_reported_not_adopted() {
      // (the value is tempdir-random).
      assert!(meta["actual"]
          .as_str()
@@ -65,7 +65,7 @@ index 7bc9a6109..b1a098ff1 100644
  }
  
  #[test]
-@@ -834,8 +840,27 @@ fn acp_daemon_attached_eof_teardown_clears_the_connection_mcp_servers() {
+@@ -857,8 +863,27 @@ fn acp_daemon_attached_eof_teardown_clears_the_connection_mcp_servers() {
  #[test]
  fn acp_mode_daemon_unreachable_exits_1_without_fallback() {
      let home = tempfile::TempDir::new().unwrap();
@@ -93,7 +93,7 @@ index 7bc9a6109..b1a098ff1 100644
      std::fs::write(
          home.path().join("worker-script.json"),
          json!({ "engine": "faux", "responses": ["unused"] }).to_string(),
-@@ -1992,10 +2017,19 @@ fn daemon_request(socket: &std::path::Path, id: &str, command: &Value) -> Value
+@@ -2336,10 +2361,19 @@ fn daemon_request(socket: &std::path::Path, id: &str, command: &Value) -> Value
      let frame = json!({ "type": "command", "id": id, "protocol": protocol, "command": command });
      writeln!(writer, "{frame}").expect("daemon frame");
      writer.flush().expect("daemon flush");
@@ -114,7 +114,7 @@ index 7bc9a6109..b1a098ff1 100644
          })
          .find(|frame| frame["id"] == json!(id))
          .unwrap_or_else(|| panic!("the daemon closed without answering {id}"))
-@@ -2679,6 +2713,12 @@ fn acp_daemon_attached_close_holds_the_input_pause_until_the_next_session_new()
+@@ -3362,6 +3396,12 @@ fn acp_daemon_attached_close_holds_the_input_pause_until_the_next_session_new()
          "foreign-follow-up",
          &json!({ "type": "follow_up", "activeSessionId": active_session_id, "message": "foreign" }),
      );
@@ -127,8 +127,8 @@ index 7bc9a6109..b1a098ff1 100644
      let idle = daemon_request(
          &socket,
          "foreign-idle",
-@@ -2692,3 +2732,60 @@ fn acp_daemon_attached_close_holds_the_input_pause_until_the_next_session_new()
-     let _second = new_session(&mut client);
+@@ -4264,3 +4304,60 @@ fn acp_session_rename_extension_updates_daemon_session_name() {
+     );
      drop(client);
  }
 +
@@ -188,39 +188,6 @@ index 7bc9a6109..b1a098ff1 100644
 +        }).await.expect("an event must not discard an incomplete client command");
 +    });
 +}
-diff --git a/crates/pa-daemon/src/supervisor/clients.rs b/crates/pa-daemon/src/supervisor/clients.rs
-index eb88e96f8..9d7a221d6 100644
---- a/crates/pa-daemon/src/supervisor/clients.rs
-+++ b/crates/pa-daemon/src/supervisor/clients.rs
-@@ -142,8 +142,9 @@ impl Supervisor {
-         };
-         write_line(&mut writer, &serde_json::to_value(&hello)?).await?;
- 
--        let mut reader = BufReader::new(reader);
--        let mut line = String::new();
-+        // Events and responses can interrupt reads; Lines retains partial input
-+        // across select cancellation until the complete command arrives.
-+        let mut reader = BufReader::new(reader).lines();
-         let mut events = self.events.subscribe();
-         // Session events ride this per-connection queue (the subscriber
-         // registry resolves delivery at publish time, TS `handleWorkerFrame`
-@@ -174,14 +175,10 @@ impl Supervisor {
-         // The loop yields the connection's result; a write failure parks the
-         // error and falls through the shared exit tail below.
-         let served: Result<()> = 'serve: loop {
--            line.clear();
-             tokio::select! {
-                 biased;
--                read = reader.read_line(&mut line), if dispatch_slots.available_permits() > 0 => {
--                    let Ok(read) = read else { break 'serve Ok(()) };
--                    if read == 0 {
--                        break 'serve Ok(());
--                    }
-+                read = reader.next_line(), if dispatch_slots.available_permits() > 0 => {
-+                    let Ok(Some(line)) = read else { break 'serve Ok(()) };
-                     let trimmed = line.trim().to_string();
-                     if trimmed.is_empty() {
-                         continue;
 diff --git a/crates/pa-types/src/platform/windows_pipe.rs b/crates/pa-types/src/platform/windows_pipe.rs
 index 7338f323d..f6997e4f7 100644
 --- a/crates/pa-types/src/platform/windows_pipe.rs

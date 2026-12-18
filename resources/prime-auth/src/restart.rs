@@ -25,7 +25,6 @@ const SUPERVISOR_CONFIG_FIELDS: &[&str] = &[
     "rlmDepth",
     "rlmMaxDepth",
     "parentSessionPath",
-    "models",
     "decisionChild",
     "childScript",
     "spawnedByRequestId",
@@ -367,7 +366,7 @@ fn validate_patch(patch: &Map<String, Value>) -> Result<()> {
             "provider" | "model" | "thinking" | "systemPrompt" | "executionMode" => {
                 value.is_null() || value.is_string()
             }
-            "appendSystemPrompt" | "skills" | "promptTemplates" | "models" => {
+            "appendSystemPrompt" | "skills" | "promptTemplates" => {
                 value.is_null()
                     || value
                         .as_array()

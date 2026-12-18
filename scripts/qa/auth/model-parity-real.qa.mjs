@@ -91,13 +91,36 @@ async function nonChatModelKeys() {
   }
 }
 
-/** Provider headings in the pickers (provider-name.ts): the two ChatGPT sign-ins read as ChatGPT. */
-const shownName = (p) =>
-  p.id === 'openai-codex'
-    ? 'ChatGPT \u00b7 Codex'
-    : p.id === 'openai' && p.status.usingOAuth
-      ? 'ChatGPT'
-      : p.name
+/** Words that provider-name.ts writes in a fixed case when it reads a provider's bare id. */
+const PROVIDER_WORDS = {
+  ai: 'AI',
+  api: 'API',
+  lm: 'LM',
+  llm: 'LLM',
+  vllm: 'vLLM',
+  xai: 'xAI',
+  openai: 'OpenAI',
+  openrouter: 'OpenRouter',
+  orcarouter: 'OrcaRouter',
+  silkcompute: 'SilkCompute',
+  github: 'GitHub',
+  deepseek: 'DeepSeek'
+}
+
+/**
+ * Provider headings in the pickers (provider-name.ts): the two ChatGPT sign-ins read as ChatGPT, and a
+ * provider whose name is its id reads as words ("lm-studio" → "LM Studio").
+ */
+function shownName(p) {
+  if (p.id === 'openai-codex') return 'ChatGPT \u00b7 Codex'
+  if (p.id === 'openai' && p.status.usingOAuth) return 'ChatGPT'
+  if (p.name && p.name !== p.id) return p.name
+  return p.id
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((word) => PROVIDER_WORDS[word.toLowerCase()] ?? word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
+}
 
 await runSuite(
   'auth-model-parity-real',

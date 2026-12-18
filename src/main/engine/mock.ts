@@ -424,12 +424,20 @@ export class MockEngineProcess extends MockSession implements EngineHandle {
       case 'get_tree':
         return this.ok(command, { nodes: this.tree(), leafId: this.leafId })
       case 'get_last_assistant_text': {
+        // As the Engine reads the last reply: one without text counts only if its turn ended normally, so
+        // aborted, failed and tool-calling turns are passed over.
         const last = [...this.messages]
           .reverse()
-          .find((m): m is AssistantMessage => m.role === 'assistant' && m.stopReason !== 'error')
-        const lastText =
-          last?.content.flatMap((c) => (c.type === 'text' ? [c.text] : [])).join('') ?? null
-        return this.ok(command, { text: lastText })
+          .find(
+            (m): m is AssistantMessage =>
+              m.role === 'assistant' &&
+              (m.stopReason === 'stop' || m.content.some((c) => c.type === 'text' && c.text.trim()))
+          )
+        const lastText = last?.content
+          .flatMap((c) => (c.type === 'text' ? [c.text] : []))
+          .join('')
+          .trim()
+        return this.ok(command, { text: lastText || null })
       }
       case 'set_session_name':
         this.sessionName = command.name

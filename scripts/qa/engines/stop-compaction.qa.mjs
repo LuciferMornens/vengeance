@@ -190,7 +190,10 @@ async function stopQueuedFollowUp(engine, agentId, server) {
   assert.equal(await server.waitForOutcome(request), 'aborted')
   await application.waitForSettle()
   assert.equal(await composer.inputValue(), `${followUp}\n\n${draft}`)
-  assert.deepEqual((await application.agentState(agentId)).queue, { steering: [], followUp: [] })
+  const { internal, ...queued } = (await application.agentState(agentId)).queue
+  assert.deepEqual(queued, { steering: [], followUp: [] })
+  // Engine 2 marks the rows it queues itself; none stays queued either.
+  assert.deepEqual(internal ?? { steering: [], followUp: [] }, { steering: [], followUp: [] })
   await application.page.waitForTimeout(QUEUE_OBSERVATION_MS)
   assert.equal(server.requests.length, from + 1, 'Stop must not launch the queued follow-up')
   await application.page.getByRole('button', { name: 'Send', exact: true }).waitFor()

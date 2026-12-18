@@ -19,23 +19,24 @@ remain native operations. There is no automatic patch rebase or scheduled upstre
 
 ## Reconstructing and changing our builds
 
-`engines.lock.json` is the source of truth. Current stable bases are pi `v1.5.1` at
-`dd30101cfc5b0609411dd80b6f93adbc14db14cf` and Prime `v0.10.2` at
-`ea9d9602ec0938d9e454e8963107cd85af1565c6`. The builds identify as `1.5.1+vengeance.3` and
-`0.10.2+vengeance.4`. Never reuse a Vengeance build version for different shipped behavior.
+`engines.lock.json` is the source of truth. Current stable bases are pi `v1.10.0` at
+`23b38e60d3506a7fefc2b31db65e680f4d7a8350` and Prime `v0.10.8` at
+`821925f705ce9f20ac8a9d5a0ff1ec834d89d01c`. The builds identify as `1.10.0+vengeance.1` and
+`0.10.8+vengeance.1`. Never reuse a Vengeance build version for different shipped behavior.
 
 The stable-release verification and patch decisions are recorded in
-[ENGINE-STABLE-AUDIT-2026-11-06.md](docs/ENGINE-STABLE-AUDIT-2026-11-06.md) (pi 1.5.0 and Prime
-0.10.2), following [ENGINE-STABLE-AUDIT-2026-10-26.md](docs/ENGINE-STABLE-AUDIT-2026-10-26.md),
+[ENGINE-STABLE-AUDIT-2026-12-18.md](docs/ENGINE-STABLE-AUDIT-2026-12-18.md) (pi 1.10.0 and Prime
+0.10.8), following [ENGINE-STABLE-AUDIT-2026-11-06.md](docs/ENGINE-STABLE-AUDIT-2026-11-06.md),
+[ENGINE-STABLE-AUDIT-2026-10-26.md](docs/ENGINE-STABLE-AUDIT-2026-10-26.md),
 [ENGINE-STABLE-AUDIT-2026-10-18.md](docs/ENGINE-STABLE-AUDIT-2026-10-18.md) and the
 source comparison in [PRIME-STABLE-AUDIT-2026-10-16.md](docs/PRIME-STABLE-AUDIT-2026-10-16.md).
-The [pi patch guide](patches/pi/README.md) records the 1.5.0 and 1.5.1 rebases and the retired catalog
-fallback. The [14 October audit](docs/ENGINE-AUDIT-2026-10-14.md) records earlier integration
+The [pi patch guide](patches/pi/README.md) records the 1.5.0, 1.5.1 and 1.10.0 rebases and the retired
+patches. The [14 October audit](docs/ENGINE-AUDIT-2026-10-14.md) records earlier integration
 evidence and gaps. Engine 2 settings preservation and rustls maintenance, former backports, are
-now upstream. Prime `v0.10.2` and pi `v1.5.1` (9 November 2026) are the latest stable releases.
-1.5.1 kept all thirteen pi patches: its pinned catalog still lacks Claude Fable 5.2 and its OAuth
-identity is still 2.1.280, so `0014` stays. 1.5.1 also turns `cacheWarming` on between runs by default
-(`"idle"`, formerly `"streaming"`), which the settings schema now shows as the Engine's default.
+now upstream. Prime `v0.10.8` (9 December 2026) and pi `v1.10.0` (11 December 2026) are the latest
+stable releases. pi 1.10.0 ships Claude Fable 5.2 and the 2.1.322 OAuth identity itself, so `0014` is
+retired. Prime 0.10.6 made session storage, executables, packages and MCP servers global-only settings
+and turned on its agent inbox; the audit records how the app follows both.
 
 The [prompt and restart qualification report](docs/ENGINE-PROMPTS-QUALIFICATION-2026-10-18.md) records
 the current reconstructed artifacts and completed or pending gates. The
@@ -47,7 +48,7 @@ compatibility policy and regressions for Prime patch `0015` and the Engine bridg
 Responses transports, both authentication routes, cancellation and saved-session replay on upgrades.
 
 pi's package version and extension-facing SDK `VERSION` stay at the upstream release, currently
-`1.5.1`. Extensions can reject build suffixes even when all required APIs exist. The separate
+`1.10.0`. Extensions can reject build suffixes even when all required APIs exist. The separate
 `vengeance.version` metadata, native CLI `--version` and Vengeance engine descriptor report our build
 identity. Native install-change detection uses that identity so a same-base patch upgrade is visible.
 Qualify both forms through the native loader and repeat startup/restart with compatibility packages;
@@ -188,20 +189,21 @@ pi build `.4` adds patch `0010`. Upstream pi keeps an OAuth credential whose ref
 counting its provider as signed in, so after a provider rejected the refresh token every request,
 and every "any signed-in provider" choice such as the conversation title model, picked that provider
 and failed after another token request. With the patch, only a rejected refresh token from a
-built-in flow's token endpoint (OpenAI, OpenAI Codex, Anthropic, xAI, Kimi Code, Radius) marks the
-stored credential with `refreshRejectedAt` (epoch milliseconds): an RFC 6749 `invalid_grant`
-response, or the `refresh_token_expired`, `refresh_token_reused` or `refresh_token_invalidated`
-code of OpenAI's error object, with HTTP 400 or 401. Every other field is kept. Timeouts, network
-errors, server errors, cancellation, lock failures and other error codes leave it retryable. A
-marked credential configures nothing: the provider leaves `checkAuth`, `getAvailable`, the runtime
-availability snapshot and RPC `get_available_models`, and requests fail at once with "Sign-in for
-<provider> expired: the provider rejected its refresh token. Sign in again." without another token
-request. The stored credential still owns its provider, so an
+built-in flow's token endpoint (OpenAI, OpenAI Codex, Anthropic, xAI, Kimi Code, Radius, Google AI
+Ultra) marks the stored credential with `refreshRejectedAt` (epoch milliseconds): an RFC 6749
+`invalid_grant` response, or the `refresh_token_expired`, `refresh_token_reused` or
+`refresh_token_invalidated` code of OpenAI's error object, with HTTP 400 or 401. Every other field
+is kept. Timeouts, network errors, server errors, cancellation, lock failures and other error codes
+leave it retryable. A marked credential configures nothing: the provider leaves `checkAuth`,
+`getAvailable`, the runtime availability snapshot and RPC `get_available_models`, and requests fail
+at once with "Sign-in for <provider> expired: the provider rejected its refresh token. Sign in
+again." without another token request. The stored credential still owns its provider, so an
 environment API key does not take over; an explicit request key or `--api-key` still authenticates.
 Prompting or selecting a model of the provider names the expired sign-in. A new login replaces the
-credential and clears the mark. `getProviderAuthStatus` still reports the stored credential
-(`configured`, source `stored`) while `isUsingOAuth` is false, which is how a host tells an expired
-sign-in from a missing one. Builds without the patch ignore the field.
+credential and clears the mark. Since 1.6.1, `getProviderAuthStatus` reports any stored credential
+that does not resolve as `configured: false` with source `stored`, and `isUsingOAuth` is false for
+it; the source is how a host tells an expired sign-in from a missing one. Builds without the patch
+ignore the field.
 
 Each Engine process keeps its own availability snapshot, and only the process that reaches the mark
 updates it: a request that fails on a marked credential waits for a full availability pass to apply
@@ -534,9 +536,10 @@ sign-in testing only with explicit user authorization; report coverage gaps rath
 | Live MCP status and per-server reconnect in open conversations      | `scripts/qa/ext/mcp.qa.mjs`, `scripts/qa/engines/mcp-live.qa.mjs`, `scripts/checks/mcp-status.check.ts`; native suites of pi `0009` and Prime `0024`               |
 | Rejected OAuth sign-ins: availability and fail-fast requests        | `scripts/qa/auth/refused-sign-in.qa.mjs`, `scripts/checks/refused-sign-in.check.ts`, `refused-sign-in-bridge.check.ts`; native suites of pi `0010`                 |
 | Parent/child model isolation and concurrent settings preservation   | `scripts/qa/engines/model-isolation.qa.mjs`; native `model_isolation`, settings persistence and `settings_mcp_save` regressions                                    |
-| Image capabilities, live model switches and tool/image delivery     | `scripts/qa/engines/image-capabilities.qa.mjs`; native model-switch and prompt regressions                                                                         |
+| Image capabilities, live model switches and tool/image delivery     | `scripts/qa/engines/image-capabilities.qa.mjs`, `image-refusal.qa.mjs`; native model-switch and prompt regressions                                                 |
 | Response speed, subscription entitlement and native tier transport  | `scripts/qa/engines/speed-mode-engine2.qa.mjs`, `speed-mode.qa.mjs`, `speed-mode-subscriptions.qa.mjs`; native `service_tiers` and `service_tiers_transport` tests |
-| Stop, compaction transport cancellation, shell context and queues   | `scripts/qa/engines/stop-compaction.qa.mjs`, `scripts/qa/engines/bash-queue.qa.mjs`, native regressions retained in `patches/prime-agent`                          |
+| Stop, compaction transport cancellation, shell context and queues   | `scripts/qa/engines/stop-compaction.qa.mjs`, `bash-queue.qa.mjs`, `scripts/checks/prime-inbox-queue.check.ts`, native regressions in `patches/prime-agent`         |
+| Engine tool processes on Stop and app quit, on Windows too          | `scripts/qa/shell/robustness.qa.mjs`: the command's own process must exit, found by name                                                                           |
 | Old history, cross-workspace recovery and executable transition     | `scripts/qa/engines/session-recovery.qa.mjs`, `scripts/qa/engines/candidate-transition.qa.mjs`                                                                     |
 | Mixed-version resident attachment and Close tab versus Stop session | `scripts/qa/engines/resident-upgrade.qa.mjs`, `scripts/qa/engines/resident-close.qa.mjs`; selected-state and transport regressions                                 |
 | Packaged app, external bridge and native helper                     | `scripts/qa/engines/packaged.qa.mjs`, `scripts/checks/prime-auth-native.mjs`, `scripts/checks/prime-auth-oauth.mjs`                                                |

@@ -2,14 +2,15 @@
 
 Follow [UPSTREAM.md](../../UPSTREAM.md) for reconstruction and qualification.
 
-Vengeance ships a source build of stable `v0.10.2`, upstream commit
-`ea9d9602ec0938d9e454e8963107cd85af1565c6`, identified as `0.10.2+vengeance.4`.
+Vengeance ships a source build of stable `v0.10.8`, upstream commit
+`821925f705ce9f20ac8a9d5a0ff1ec834d89d01c`, identified as `0.10.8+vengeance.1`.
 The exact source, catalog revision, toolchain and patch order live in
 [engines.lock.json](../../engines.lock.json). The native helper links this same stable base.
+The catalog revision is the `prime-agent-catalog` commit upstream's release run bundled for the tag
+(its "Resolve the bundled catalog commit" job): `39386892056a676feb7cff071807abb72cbb4e96` for `v0.10.8`.
 
 | Patch | Purpose                                                                                                   |
 | ----- | --------------------------------------------------------------------------------------------------------- |
-| 0001  | Regression test only: aborting compaction cancels its provider HTTP streams (fixed upstream).             |
 | 0002  | Synchronize durable user-shell output with live model context and guard replacement admission.            |
 | 0003  | Compare release archive paths portably on Windows.                                                        |
 | 0004  | Identify the Vengeance build and refuse independent native self-updates, including CLI and TUI paths.     |
@@ -19,13 +20,11 @@ The exact source, catalog revision, toolchain and patch order live in
 | 0008  | Isolate and qualify native test fixtures on Windows.                                                      |
 | 0009  | Launch npm package operations correctly on Windows.                                                       |
 | 0011  | Rotate Windows incident logs without retaining an open file handle.                                       |
-| 0012  | Refresh native prompt and kernel image capabilities after changing models.                                |
+| 0012  | Report the live model's input, cost, limits and effort map in session state after changing models.        |
 | 0013  | Pin the resolved creation model to its session so another worker's default changes cannot alter it.       |
 | 0015  | Carry validated OpenAI native compaction checkpoints through transport and saved-session replay.          |
 | 0016  | Read native lineage without legacy migration; resolve endpoints and tombstones from one ledger snapshot.  |
-| 0018  | Keep each OAuth refresh flight through credential persistence so waiting callers reuse its token.         |
 | 0019  | Coordinate native timing/lifecycle fixtures and expose a private receive seam for piped-input tests.      |
-| 0020  | Include native APPEND_SYSTEM sources in the CLI prompt dump, preserving raw text.                         |
 | 0021  | Bound ACP fixture shutdown and collect stderr without waiting for inherited Windows pipe handles.         |
 | 0023  | Verify and explicitly install the bundled Intel macOS cryptography wheel; refresh kernel identity.        |
 | 0024  | Report each open session's live MCP server state from its kernel and reconnect one server on request.     |
@@ -33,6 +32,49 @@ The exact source, catalog revision, toolchain and patch order live in
 | 0026  | Add Audn as a compiled provider that survives every catalog layer.                                        |
 | 0027  | Add Claude Fable 5.2 to every catalog layer and claim a Claude Code identity that may use it.             |
 | 0028  | Add SilkCompute's abliterated models as a compiled provider that survives every catalog layer.            |
+
+`v0.10.8` retires three patches. Each one's regression passes on the unpatched tag through
+`scripts/checks/prime-workspace.mjs`: 0001's two `compaction_http_abort` tests; 0018's
+`a_refresh_flight_covers_credential_persistence`, because upstream
+[#3417](https://github.com/PrimeIntellect-ai/prime-agent/pull/3417) holds the refresh flight through
+credential commit and reload with its own `the_refresh_flight_stays_held_through_credential_commit`;
+and 0020's raw-text `prompt_dump_includes_raw_project_append_system`, because the dump now builds the
+prompt a fresh daemon root session gets, discovered `APPEND_SYSTEM.md` included
+([#4132](https://github.com/PrimeIntellect-ai/prime-agent/pull/4132)). `scripts/checks/prime-source.mjs`
+now runs upstream's own `compaction_transport` regression in place of 0001's.
+
+Four patches shrink. Upstream rebuilds the system prompt on every model switch
+([#4317](https://github.com/PrimeIntellect-ai/prime-agent/pull/4317)), so 0012 keeps only the model
+fields it adds to session state and its `model_capabilities` daemon regression. Upstream's deterministic
+input-pause goal test ([#4077](https://github.com/PrimeIntellect-ai/prime-agent/pull/4077)) replaces
+0019's admission barrier, and 0019's telemetry expiry fixture stays inline in `client.rs`. Upstream keeps
+the base compat when a model override has none
+([#4381](https://github.com/PrimeIntellect-ai/prime-agent/pull/4381)), so 0025 drops its `merge_compat`
+change; its OrcaRouter cache rule joins upstream's counter evidence
+([#4454](https://github.com/PrimeIntellect-ai/prime-agent/pull/4454)). 0006 takes upstream's
+nearest-existing-ancestor lease path ([#3871](https://github.com/PrimeIntellect-ai/prime-agent/pull/3871)),
+0007 takes upstream's cancellation-safe client reads
+([#4202](https://github.com/PrimeIntellect-ai/prime-agent/pull/4202)) and keeps its fragmented-command
+test beside upstream's burst test, and 0008 drops its edits to a fixture upstream deleted. Upstream
+refuses to bootstrap the account's kernel venv from cargo-launched builds, and Windows takes that
+account home from `USERPROFILE`, which 0008's packaged-layout sandbox points at its own home; the
+sandbox therefore sets `PRIME_AGENT_REFUSE_ACCOUNT_KERNEL_VENV=0` on Windows. The larger v0.10.8 system
+prompt puts the threshold compaction test's seed turn above the old 27,000 window's ceiling, so 0008 keeps
+upstream's 32,000 window there and shortens only the Windows crossing turn, to 28 KB.
+
+0002 keeps upstream's refinement signal beside its persisted-shell ingestion. Its shell-context tests
+observe the worker's scripted faux provider under that provider's own api, which upstream now makes
+unique per script ([#3846](https://github.com/PrimeIntellect-ai/prime-agent/pull/3846)), and run on a
+16 MiB thread because debug builds hold more dispatch futures than a 2 MiB test thread has room for.
+0005 resolves the request model and key through upstream's `resolve_request_target`, and builds its tier
+catalog client from upstream's shared TLS configuration: reqwest 0.13 is built with `rustls-no-provider`,
+so a plain client builder panics. 0015 runs the native checkpoint request beside the summary inside
+upstream's abortable compaction attempt and bills it through the attempt's `SummaryBill`, so failed and
+aborted attempts record its usage; with refinements disabled the native input also drops refinement
+messages. 0021 moves upstream's new ACP tests to its `spawn_command` fixture. 0024's status test enables
+a stdio generic server through settings, because upstream derives enabled servers from MCP gating, which
+also requires a usable credential for an HTTP server. 0005 and 0023 hex-encode digests for RustCrypto
+0.11.
 
 `v0.10.2` retires patch 0010, which reported Windows edit failures. Upstream deleted the dead built-in
 bash and edit tools it changed ([#3823](https://github.com/PrimeIntellect-ai/prime-agent/pull/3823)), so
@@ -51,9 +93,7 @@ cancels summary provider streams when compaction is dropped, so 0001 keeps only 
 `compaction_http_abort` regression; retire it once that passes on the next base. Upstream's
 rewrite of the user shell ([`53e13b89`](https://github.com/PrimeIntellect-ai/prime-agent/commit/53e13b89e))
 keeps its own layout: patch 0002 no longer moves output handling or tests into modules, and only
-adds the live-context persistence, the replacement gate and its context tests. Patch 0012 follows
-upstream's file-based model prompts: a live switch reloads the new model's prompt files from the
-agent directory, and upstream's `update_model_facts` remains for provider fallback. Patch 0013 has a native
+adds the live-context persistence, the replacement gate and its context tests. Patch 0013 has a native
 session/default isolation regression and app coverage in `scripts/qa/engines/model-isolation.qa.mjs`.
 See [the October 2026 audit](../../docs/ENGINE-AUDIT-2026-10-14.md) for selection and qualification evidence.
 
@@ -63,23 +103,12 @@ persistence and transport evidence is in [OpenAI native compaction](../../docs/o
 Patch 0016 adds a read-only ledger constructor and an endpoint-resolution snapshot; ordinary native
 ledger construction and migration keep their upstream behavior. The helper uses bounded native headers
 for topology and leaves transcript summaries to the app's cached session index.
-Patch 0018 fixes a stable-base concurrency race: releasing a provider's refresh gate before saving
-its credential could spend a single-use refresh token twice. The gate covers persistence and reload;
-token HTTP stays outside the document lock. A regression pauses the first credential write while
-a second public resolver attempts to refresh. Existing peer-writer and refresh tests also qualify it.
-Patch 0019 primarily changes fixtures: virtual timer ticks verify coalescing and retry expiry, while a native
-admission barrier verifies that goal pause withdraws an actual queued continuation. The retry-broadcast
-fixture shuts down its native worker before dropping its runtime, closing subprocess pipe readers.
+Patch 0019 primarily changes fixtures: virtual timer ticks verify coalescing and retry expiry. The
+retry-broadcast fixture shuts down its native worker before dropping its runtime, closing subprocess
+pipe readers.
 Piped-input collection accepts a private receive function so its reset test can script arrivals;
 production still calls the standard receiver's `recv_timeout` with the full idle window on every read.
 Assertions keep their behavioral contracts rather than relying on provider speed or scheduler timing.
-
-Patch 0020 once adapted upstream
-[`b1d71636710b0ea1b86380dfe3923b3c03fe2948`](https://github.com/PrimeIntellect-ai/prime-agent/commit/b1d71636710b0ea1b86380dfe3923b3c03fe2948),
-which `v0.10.1` contains with its own session-prompt regressions. What remains includes discovered
-append sources in the CLI's `prompt` breakdown, with its raw-text regression. Retire it when the
-upstream dump includes them; the core fix alone does not qualify the CLI dump or the app's
-saved-worker restart path.
 
 Patch 0021 is test-only. The ACP fixture captures stderr in an anonymous temporary file, so
 descendants holding inherited Windows handles cannot stall its diagnostic reader. Cleanup requires
@@ -92,7 +121,9 @@ external process intervention before this fixture is qualified on a new upstream
 Patch 0023 supports the source-built Intel macOS cryptography wheel shipped by Vengeance. Current
 cryptography releases no longer publish Intel macOS wheels; installing the kernel must not require
 an end-user Rust/OpenSSL build or select an older security release. The builder pins cryptography,
-OpenSSL, the build Python and build dependencies in `prime.runtimeWheels` in the engine lock. It
+OpenSSL, the build Python and build dependencies in `prime.runtimeWheels` in the engine lock:
+cryptography `51.0.1` with static OpenSSL `4.1.1`, the OpenSSL its official wheels use, which also
+carries the 1 December 2026 OpenSSL security fixes. It
 stages the wheel, provenance receipt and license notices under `prime-agent-runtime/wheels` before
 the outer payload inventory is recorded.
 
@@ -167,9 +198,8 @@ Patch 0025 adds OrcaRouter with API-key login, `ORCAROUTER_API_KEY` discovery an
 fallback, and neither of the first two carries this provider, so `join_compiled_only_entries` adds it to
 whichever layer won. Off maps to `none` because the app lists the levels the map names. OrcaRouter
 reports `cached_tokens` and `cache_write_tokens` apart, so the usage parser keeps them apart for it.
-The patch also makes `merge_compat` keep the base compat when there is no override. Upstream returned
-none there, so any `modelOverrides` entry without `compat` erased a built-in model's compat, which for
-OrcaRouter brought back the `developer` role and a 400 on every turn.
+Upstream now keeps a built-in model's compat under a `modelOverrides` entry without `compat`, so such an
+entry no longer brings back the `developer` role OrcaRouter rejects.
 
 Patch 0026 adds Audn with API-key login, `AUDN_API_KEY` discovery and a default model, joined to every
 catalog layer through `COMPILED_ONLY_PROVIDERS` like OrcaRouter. Its map names Low, High and Max and
@@ -183,7 +213,9 @@ lists the model, that layer's entry wins. The subscription refuses Fable 5.2 to 
 older than 2.1.290 with `claude_code_version_too_old`, so the OAuth identity moves from 2.1.281 to 2.1.322,
 and the subscription identity test now asserts that minimum. The `fable-5` id rule already sends Fable 5.2
 adaptive, always-on thinking, and the agent never forces a tool choice, which Fable 5.2 rejects.
-Retire it when the catalog lists Fable 5.2 and upstream claims 2.1.290 or newer.
+Retire it when the catalog lists Fable 5.2 and upstream claims 2.1.290 or newer. Catalog
+`39386892` lists `claude-fable-5-2` with the compiled entry's limits and prices, so its layer entry wins
+there; `v0.10.8` still claims 2.1.281.
 
 Patch 0028 adds SilkCompute's five abliterated models with API-key login, `SILK_API_KEY` discovery and
 Kimi K3.1 Pro Uncensored as the default model, joined to every catalog layer through

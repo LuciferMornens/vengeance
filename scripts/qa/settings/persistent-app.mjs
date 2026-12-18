@@ -52,8 +52,7 @@ export async function launchPersistentApp({ profile, agentDir }) {
     TMPDIR: profile.tempFolder,
     PI_CODING_AGENT_DIR: agentDir,
     PI_OFFLINE: '1',
-    PI_SKIP_VERSION_CHECK: '1',
-    PI_TELEMETRY: '0'
+    PI_SKIP_VERSION_CHECK: '1'
   })
   const electronApp = await electron.launch({
     args: [ROOT, '--force-device-scale-factor=1', ...ELECTRON_SWITCHES],

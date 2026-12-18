@@ -25,6 +25,8 @@ const PROVIDER = 'openrouter'
 const ENV_KEY = 'qa-env-value'
 const STORED_KEY = 'qa-stored-value'
 const STORED_QA_KEY = 'qa-stored-key-0000000000000000wxyz'
+/** A provider whose only variable the launch clears, so nothing stands in for its stored key. */
+const NO_ENV_PROVIDER = 'groq'
 const PI_AI_ENV_KEYS = pathToFileURL(
   join(enginePackageDir(), '..', 'pi-ai', 'dist', 'env-api-keys.js')
 ).href
@@ -151,6 +153,27 @@ await runSuite(
       assert.equal(await credentialSent(PROVIDER, modelId), 'Bearer cmd-key-from-command')
     })
 
+    // A command that gives no key leaves the provider unconfigured, and Settings keeps the row so the key
+    // can be replaced or removed. pi's API-key auth falls back to the provider's environment variable when
+    // the stored key is empty, so this case needs a provider without one.
+    await step('a "!command" key that gives no key shows as a failed key command', async () => {
+      await agentDir.writeText('auth.json', {
+        [NO_ENV_PROVIDER]: { type: 'api_key', key: '!exit 1' }
+      })
+      await openSettings(app, 'providers', 'Providers & accounts')
+      const row = providerRow(page, NO_ENV_PROVIDER)
+      await row.getByText('Key command failed', { exact: true }).waitFor({ timeout: 15_000 })
+      await row.getByText('The saved key command did not return a key.', { exact: false }).waitFor()
+      await row.getByRole('button', { name: 'Replace key', exact: true }).waitFor()
+      await row.getByRole('button', { name: 'Remove key', exact: true }).waitFor()
+      const { providers } = await app.invoke('settings:catalog')
+      const { status } = providers.find((p) => p.id === NO_ENV_PROVIDER)
+      assert.equal(status.configured, false)
+      assert.equal(status.source, 'stored')
+      await app.screenshot('precedence-04-key-command-failed')
+      await app.test('closeSettings')
+    })
+
     // auth-6: the env-var list comes from the engine's own list (pi-ai env-api-keys.js), e.g.
     // ANTHROPIC_AUTH_TOKEN, instead of a hard-coded table.
     await soft.step('every engine env variable is listed for its provider', async () => {
@@ -168,5 +191,5 @@ await runSuite(
 
     soft.finish()
   },
-  { launch: { ...LAUNCH, env: { OPENROUTER_API_KEY: ENV_KEY } } }
+  { launch: { ...LAUNCH, env: { OPENROUTER_API_KEY: ENV_KEY, GROQ_API_KEY: undefined } } }
 )

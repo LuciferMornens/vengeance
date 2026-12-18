@@ -29,7 +29,15 @@ import { supportsEngineCommand, useEngineCapabilities } from '../engines/registr
 import { findBuiltin, matchBuiltin, resolveBuiltinDispatch } from './builtins'
 import { useComposerAttachments } from './attachments'
 import { useCommandHints } from './command-hints'
-import { promptHistory, pushHistory, useDraft, useDrafts, type DraftPatch } from './drafts'
+import {
+  awaitAdmission,
+  forgetAdmission,
+  promptHistory,
+  pushHistory,
+  useDraft,
+  useDrafts,
+  type DraftPatch
+} from './drafts'
 import { RotatingPlaceholder } from './editor-hints'
 import { ComposerFooter } from './footer'
 import { useComposerFocus, type OpeningFocus } from './focus'
@@ -38,10 +46,12 @@ import { cycleThinkingLevel, stopAgent } from './operations'
 import { AttachmentTray, BashRunningRow, QueueChips, type QueuedItem } from './parts'
 import {
   drainQueue,
+  engineQueuedCount,
   queuedImageCount,
   rememberQueued,
   requeue,
   toImageContent,
+  userQueueRows,
   type QueuedMessage
 } from './queue'
 import { SessionInfoDialog } from './session-info'
@@ -312,6 +322,7 @@ export function Composer({ agentId, opening }: { agentId: string; opening: Openi
     }
     useDrafts.getState().clear(agentId)
     pushHistory(value)
+    if (!queuing && override === undefined) awaitAdmission(agentId, current)
     try {
       await useAgents.getState().prompt(agentId, value, {
         images: images.length ? images.map(toImageContent) : undefined,
@@ -324,6 +335,7 @@ export function Composer({ agentId, opening }: { agentId: string; opening: Openi
           images
         })
     } catch (error) {
+      forgetAdmission(agentId)
       if (override === undefined)
         patchDraft((d) => (d.text ? {} : { text: current.text, images: current.images }))
       toastFailure('Could not send', error)
@@ -469,7 +481,7 @@ export function Composer({ agentId, opening }: { agentId: string; opening: Openi
     if (
       event.key === 'ArrowUp' &&
       event.altKey &&
-      (platform.os !== 'darwin' || queue?.steering.length || queue?.followUp.length) &&
+      (platform.os !== 'darwin' || userQueueRows(queue).length > 0) &&
       supportsEngineCommand(engine, 'clear_queue')
     ) {
       event.preventDefault()
@@ -535,10 +547,7 @@ export function Composer({ agentId, opening }: { agentId: string; opening: Openi
   }
 
   // ─── Derived view state ────────────────────────────────────────────────────
-  const queued: QueuedItem[] = [
-    ...(queue?.steering ?? []).map((t, index) => ({ kind: 'steering' as const, text: t, index })),
-    ...(queue?.followUp ?? []).map((t, index) => ({ kind: 'followUp' as const, text: t, index }))
-  ].map((item, _i, all) => {
+  const queued: QueuedItem[] = userQueueRows(queue).map((item, _i, all) => {
     const twin = all
       .filter((other) => other.kind === item.kind && other.text === item.text)
       .indexOf(item)
@@ -672,6 +681,7 @@ export function Composer({ agentId, opening }: { agentId: string; opening: Openi
               {supportsEngineCommand(engine, 'clear_queue') && (
                 <QueueChips
                   items={queued}
+                  engineRows={engineQueuedCount(queue)}
                   onRemove={(item) => void removeQueued(item)}
                   onRestore={() => void restoreQueue()}
                 />

@@ -225,12 +225,14 @@ try {
   }
 
   await checks.check('OpenAI API Ultrafast keeps the chosen model and thinking level', async () => {
+    // A models.json entry inherits its built-in namesake's thinking levels, so Sol's lowest is not "off".
+    const { thinkingLevel } = await app.rpc({ type: 'get_state' }, agentId)
     await chooseSpeed(app, 'ultrafast')
     await waitForPill(app, 'Ultrafast')
     const request = await sendTurn('engine2 API ultrafast')
     assert.equal(request.body.service_tier, 'ultrafast')
     assert.equal(request.body.model, 'gpt-6.1-sol')
-    assert.equal((await app.rpc({ type: 'get_state' }, agentId)).thinkingLevel, 'off')
+    assert.equal((await app.rpc({ type: 'get_state' }, agentId)).thinkingLevel, thinkingLevel)
   })
 
   await checks.check(
@@ -283,6 +285,7 @@ try {
       await pickModel(app, 'openai-codex', 'gpt-6.1-sol')
       await waitForPill(app, 'Ultrafast')
       const before = await nativeCommand(app, agentId, 'get_session_context')
+      const { thinkingLevel } = await app.rpc({ type: 'get_state' }, agentId)
       await app.invoke('engine:restart', agentId, undefined)
       await until(async () => (await app.agentState(agentId))?.status === 'ready', {
         label: 'restarted Engine 2'
@@ -290,7 +293,7 @@ try {
       const state = await app.rpc({ type: 'get_state' }, agentId)
       assert.equal(state.model.provider, 'openai-codex')
       assert.equal(state.model.id, 'gpt-6.1-sol')
-      assert.equal(state.thinkingLevel, 'off')
+      assert.equal(state.thinkingLevel, thinkingLevel)
       await waitForPill(app, 'Ultrafast')
       const after = await nativeCommand(app, agentId, 'get_session_context')
       assert.equal(after.context.serviceTier, 'ultrafast')

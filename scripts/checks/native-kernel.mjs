@@ -34,9 +34,9 @@ const CHILD_TIMEOUT_MS = 10_000
  */
 const FIXTURE_CHILD_TIMEOUT_MS = 60_000
 const MAXIMUM_CHILD_OUTPUT_BYTES = 64 * 1024
-const WHEEL_NAME = 'cryptography-50.0.2-cp311-abi3-macosx_13_0_x86_64.whl'
+const WHEEL_NAME = 'cryptography-51.0.1-cp311-abi3-macosx_13_0_x86_64.whl'
 const NATIVE_MODULE = 'cryptography/hazmat/bindings/_rust.abi3.so'
-const OPENSSL_VERSION = 'OpenSSL 4.0.3 fixture'
+const OPENSSL_VERSION = 'OpenSSL 4.1.1 fixture'
 const KERNEL_PREFIX = 'QA_NATIVE_KERNEL='
 const baselineDirectory = join(directory, 'baseline', 'engines')
 const executable = join(directory, 'candidate', executableName('prime-agent'))
@@ -70,13 +70,13 @@ try {
     schemaVersion: 1,
     platform: 'darwin-x64',
     wheels: [
-      { distribution: 'cryptography', version: '50.0.2', file: WHEEL_NAME, sha256: wheelHash }
+      { distribution: 'cryptography', version: '51.0.1', file: WHEEL_NAME, sha256: wheelHash }
     ]
   }
   const build = {
     schemaVersion: 1,
     platform: 'darwin-x64',
-    inputs: { cryptography: { version: '50.0.2' }, openssl: { version: '4.0.3' } },
+    inputs: { cryptography: { version: '51.0.1' }, openssl: { version: '4.1.1' } },
     opensslVersion: OPENSSL_VERSION,
     wheel: { file: WHEEL_NAME, sha256: wheelHash },
     nativeFiles: [{ path: NATIVE_MODULE, sha256: nativeHash, architectures: ['x86_64'] }]
@@ -85,7 +85,7 @@ try {
   await writeFile(metadataPath, JSON.stringify(manifest))
   await writeFile(join(wheelDirectory, 'build.json'), JSON.stringify(build))
   const actual = {
-    version: '50.0.2',
+    version: '51.0.1',
     opensslVersion: OPENSSL_VERSION,
     machine: 'x86_64',
     pythonPrefix: kernelDirectory,

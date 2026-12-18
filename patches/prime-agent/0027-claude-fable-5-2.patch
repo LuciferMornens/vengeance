@@ -1,5 +1,5 @@
 diff --git a/crates/pa-ai/src/models_generated.rs b/crates/pa-ai/src/models_generated.rs
-index 77c6e96..bd9a816 100644
+index f9ab337e0..7f9690314 100644
 --- a/crates/pa-ai/src/models_generated.rs
 +++ b/crates/pa-ai/src/models_generated.rs
 @@ -138,6 +138,33 @@ static RAW_MODELS: &[RawModel] = &[
@@ -36,20 +36,8 @@ index 77c6e96..bd9a816 100644
      // No catalog layer carries Audn: `pa_models::transports` joins it to each of them. Audn documents low,
      // high and max; `none` and made-up values answer 200 and the model still reasons, so Off is not offered.
      // The API takes images but the model answers as if they were absent, so only text is declared.
-@@ -4564,7 +4591,10 @@ mod tests {
-             .iter()
-             .map(|provider| get_models(provider).len())
-             .sum();
--        assert_eq!(total, 154, "the TS fallback models + Audn's + OrcaRouter's");
-+        assert_eq!(
-+            total, 155,
-+            "the TS fallback models + Audn's + OrcaRouter's + Claude Fable 5.2"
-+        );
-         assert_eq!(
-             get_models("prime-inference").len(),
-             110,
 diff --git a/crates/pa-ai/src/providers/anthropic/mod.rs b/crates/pa-ai/src/providers/anthropic/mod.rs
-index ffbfd03..d1d4a94 100644
+index c57088566..d05a1a6b6 100644
 --- a/crates/pa-ai/src/providers/anthropic/mod.rs
 +++ b/crates/pa-ai/src/providers/anthropic/mod.rs
 @@ -30,9 +30,9 @@ mod stream_tests;
@@ -65,7 +53,7 @@ index ffbfd03..d1d4a94 100644
  const FINE_GRAINED_TOOL_STREAMING_BETA: &str = "fine-grained-tool-streaming-2025-05-14";
  const INTERLEAVED_THINKING_BETA: &str = "interleaved-thinking-2025-05-14";
  
-@@ -630,7 +630,15 @@ mod subscription_identity_tests {
+@@ -648,7 +648,15 @@ mod subscription_identity_tests {
                  .map(|(_, value)| value.as_str())
          };
          let user_agent = header("user-agent").expect("the OAuth request sends a user-agent");
@@ -83,10 +71,10 @@ index ffbfd03..d1d4a94 100644
          let beta = header("anthropic-beta").expect("the OAuth request sends the claude-code beta");
          assert!(beta.contains("claude-code-20250219"));
 diff --git a/crates/pa-models/src/chain.rs b/crates/pa-models/src/chain.rs
-index 361f716..8a51ea4 100644
+index 648122887..42b01a521 100644
 --- a/crates/pa-models/src/chain.rs
 +++ b/crates/pa-models/src/chain.rs
-@@ -355,19 +355,21 @@ mod tests {
+@@ -535,19 +535,21 @@ mod tests {
          let models = catalog.resolve(None);
          assert_eq!(
              models.len(),
@@ -111,7 +99,7 @@ index 361f716..8a51ea4 100644
              })
              .count()
      }
-@@ -379,7 +381,7 @@ mod tests {
+@@ -559,7 +561,7 @@ mod tests {
              ModelCatalog::with_bundled_dir(Some(empty.path().into()), Some(empty.path().into()));
          assert_eq!(
              compiled_only_entries(&compiled.resolve(None)),
@@ -120,7 +108,7 @@ index 361f716..8a51ea4 100644
              "compiled"
          );
  
-@@ -391,13 +393,16 @@ mod tests {
+@@ -571,13 +573,16 @@ mod tests {
          .unwrap();
          let bundled =
              ModelCatalog::with_bundled_dir(Some(dir.path().into()), Some(dir.path().into()));
@@ -139,7 +127,7 @@ index 361f716..8a51ea4 100644
          });
          std::fs::write(
              dir.path().join(PROVIDER_CATALOG_CACHE_FILE),
-@@ -408,7 +413,15 @@ mod tests {
+@@ -588,7 +593,15 @@ mod tests {
              ModelCatalog::with_bundled_dir(Some(dir.path().into()), Some(dir.path().into()));
          let models = cached.resolve(None);
          assert!(models.iter().any(|m| m.id == "cached-a"), "cache wins");
@@ -157,7 +145,7 @@ index 361f716..8a51ea4 100644
  
      #[test]
 diff --git a/crates/pa-models/src/transports.rs b/crates/pa-models/src/transports.rs
-index 88cb483..213e7e0 100644
+index 88cb483ed..213e7e07c 100644
 --- a/crates/pa-models/src/transports.rs
 +++ b/crates/pa-models/src/transports.rs
 @@ -52,12 +52,17 @@ pub fn compiled_transport_tuples() -> Vec<(&'static str, &'static str, &'static

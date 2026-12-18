@@ -338,7 +338,8 @@ function supportsBuiltinCapability(name: string, capabilities: EngineCapabilitie
 }
 
 export function isBuiltinAvailable(command: BuiltinCommand, engine: EngineId): boolean {
-  if (engine === 'prime' && ['bug', 'changelog'].includes(command.name)) return false
+  if (engine === 'prime' && ['bug', 'changelog', 'scoped-models'].includes(command.name))
+    return false
   const canonical =
     engine === 'prime' ? (PRIME_ALIASES[command.name] ?? command.name) : command.name
   const required = REQUIRED_COMMANDS[canonical]

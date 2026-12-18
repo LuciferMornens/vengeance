@@ -51,7 +51,6 @@ const CONFIG_KEYS = [
   'appendSystemPrompt',
   'skills',
   'promptTemplates',
-  'models',
   'autonomous'
 ] as const
 

@@ -22,7 +22,7 @@ import {
   refreshAgents
 } from './engines'
 import { settingsInvoke, settingsInvokeForFolder } from './ipc'
-import { findEngineSetting, getAt, liveSetting, settingEffect, splitKey } from './values'
+import { findEngineSetting, liveSetting, settingAt, settingEffect, splitKey } from './values'
 
 /** Engine settings state for the settings sheet: both files, active scope, catalog, search. */
 
@@ -531,9 +531,9 @@ export function resolveSetting(
   const path = splitKey(key)
   const inheritNull = (value: JsonValue | undefined) =>
     engine === 'prime' && value === null ? undefined : value
-  const globalValue = inheritNull(getAt(snapshot?.global.data, path))
+  const globalValue = inheritNull(settingAt(snapshot?.global.data, path, engine))
   const projectValue = inheritNull(
-    snapshot?.project ? getAt(snapshot.project.data, path) : undefined
+    snapshot?.project ? settingAt(snapshot.project.data, path, engine) : undefined
   )
   if (scope === 'project') {
     if (projectValue !== undefined)

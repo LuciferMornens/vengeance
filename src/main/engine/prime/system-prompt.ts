@@ -5,7 +5,7 @@ import { primeHelperPath } from './helper'
 import { jsonObject } from './configuration-store'
 
 const HELPER_PROTOCOL_VERSION = 1
-const HELPER_UPSTREAM_REVISION = 'ea9d9602ec0938d9e454e8963107cd85af1565c6'
+const HELPER_UPSTREAM_REVISION = '821925f705ce9f20ac8a9d5a0ff1ec834d89d01c'
 const PROMPT_TIMEOUT_MS = 15_000
 const MAX_PROMPT_BYTES = 1024 * 1024
 

@@ -1,14 +1,14 @@
 # Vengeance's pi build
 
-Vengeance builds stable `v1.5.1`, commit `dd30101cfc5b0609411dd80b6f93adbc14db14cf`,
-as `1.5.1+vengeance.3`. See [UPSTREAM.md](../../UPSTREAM.md) and
+Vengeance builds stable `v1.10.0`, commit `23b38e60d3506a7fefc2b31db65e680f4d7a8350`,
+as `1.10.0+vengeance.1`. See [UPSTREAM.md](../../UPSTREAM.md) and
 [engines.lock.json](../../engines.lock.json) for the source and maintenance contract.
 
 The active series includes distribution policy (0001), extension runtime version identity (0002),
 native runtime qualification (0003), Windows native test fixtures (0005), Abliteration (0006),
 native session sharing (0007), POSIX shell test paths (0008), MCP host state (0009), OAuth
-refresh rejection (0010), the per-request image limit (0011), OrcaRouter (0012), Audn (0013),
-Claude Fable 5.2 (0014), SilkCompute (0015) and its DeepSeek V4.1 Flash 1214 model (0016).
+refresh rejection (0010), the per-request image limit (0011), OrcaRouter (0012), Audn (0013) and
+SilkCompute (0015). `0004` and `0014` are retired, and `0016` is folded into `0015`.
 Patch `0005` normalizes the external-editor fixture's temporary path on Windows. Patch `0006`
 also supplies Abliteration's native default model, required by the 1.3 provider-selection contract.
 Rebasing onto 1.4.0 needed two reviewed resolutions: the chord package-boundary test, where 1.4.0's
@@ -21,59 +21,118 @@ form, so `0005` dropped that hunk; `0010` keeps upstream's `./models` forbid lis
 suite's fixture names and reads the packed tarball by relative path, because GNU tar takes a `D:` prefix
 for a remote host.
 
-Rebasing onto 1.5.1 (373 upstream commits) kept all thirteen patches; 1.5.1 supplies none of their
-behavior. Three resolutions were imports: 1.5.1's tools test imports `symlinkSync` for its new grep glob
-case, which `0005`'s `fs/promises` import and `0008`'s `realpathSync` now join, and `0009` imports
-`isOAuthServer` beside the MCP runtime's new `sliceTail`. Every other patch applied by three-way merge.
-1.5.1's new `refreshModelsAuth: "configured"` catalog refresh, which pi.dev's overlay gives every built-in
-provider but Radius and OpenRouter, asks `checkProviderAuth` whether the provider is configured, and `0010`
-already answers no for a rejected sign-in, so those refreshes skip it too. 1.5.1 itself only stops
-refreshing OAuth for these refreshes and warns about a stale login in `pi update --models`; it still marks
-nothing. `0014` also drops one assertion of upstream's new Fable 5.2 case in
-`anthropic-mid-conversation-effort.test.ts`, which expects OpenRouter's `anthropic/claude-fable-5.2`: the
-pinned catalog lists OpenRouter's Fable 5.1 but not 5.2, so unpatched 1.5.1 fails its own `check` and that
-test.
+Rebasing onto 1.5.1 (373 upstream commits) kept all thirteen patches; its resolutions were imports.
 
-On Windows, seven coding-agent tests fail on both the patched tree and unpatched `v1.5.1` through the same
-harness: five new 1.5.1 tests that assume POSIX (file and directory symlinks without symlink privilege in
-`auth-storage` and the grep glob case, `SIGTERM` and a `B:` path joined below a folder in
-`subagent-extension`), the new compaction-summary transformer case, which expects `1,234` where an
-`en-DE` host formats `1.234`, and the earlier directory `chmod` case in `session-manager/file-operations`.
-The same seven files fail fourteen tests unpatched; `0005` fixes the other seven. No patch touches the code
-these tests exercise.
+## Rebasing onto 1.10.0
 
-1.5.1 was qualified on 10 November 2026 against the reconstructed and staged `1.5.1+vengeance.1`, payload
-hash `bb62eb8b43bcd50cfc3268836547c9364adb995a31ebc0303a0585066561fdf0`, whose manifest lists this series'
-thirteen patch hashes. Native runs set `QA_TMP_ROOT` outside the repository and `QA_PI_SOURCE` to a short
-junction to the staged checkout. From an app worktree the default temporary root lies inside the main
-checkout, where `resource-loader.test.ts` finds its `AGENTS.md`, and the long source path wraps a width-120
-render in `tool-execution-component.test.ts`; those eleven tests fail that way and pass this way.
-`1.5.1+vengeance.2` adds `0015`. On 12 November 2026 `check` passed on the patched checkout and the `ai`
-suite passed 1924 tests (893 skipped), the four new SilkCompute cases included.
+1.10.0 (11 December 2026) is 4533 commits after 1.5.1. Each patch was replayed as a commit on `v1.5.1`,
+with `0016` squashed into `0015` (an identical tree), rebased onto `v1.10.0` and exported as one
+baseline-relative diff under its old name. `0001` and `0011` are unchanged, and `0010` only adds 1.10.0's
+new Google AI Ultra flow (see its section below); `0005`, `0006`, `0007`, `0009`, `0012` and `0015`
+conflicted, and each resolution keeps the upstream change:
+
+- `0005`: four test imports. 1.10.0's `package-manager`, `session-selector-path-delete` and TUI
+  `autocomplete` tests import `chmodSync`, `existsSync` or `readFileSync` beside the `symlinkSync` that
+  `0005` moves to `scripts/test-filesystem.ts`; the tools test keeps upstream's new
+  `ToolExecutionComponent` and `initTheme` imports beside `normalizeWindowsShellPath`.
+- `0006`, `0012`, `0015`: 1.10.0's API-key map takes a list per provider, so Qwen Token Plan reads its
+  per-plan variable first. Abliteration, OrcaRouter and SilkCompute keep their single variables.
+- `0007`: 1.10.0 hardened the terminal's `/share`: a temporary folder it cannot create is reported as an
+  export failure ([#12452](https://github.com/earendil-works/pi/pull/12452)), and the `gh` child keeps an
+  `error` listener, so a failed spawn or an abort cannot crash pi
+  ([#12025](https://github.com/earendil-works/pi/pull/12025)). The patch moves that code into
+  `core/session-sharing.ts`, so both fixes are ported there. Upstream's new test for the folder failure
+  gives its fake terminal the two methods the share loader uses, because the patch shows the loader
+  before it exports.
+- `0009`: `isOAuthServer` joins 1.10.0's exported `OVERRIDE_KEYS` in the MCP `config.ts`. Host actions run
+  the manager's reconnect, enable and sign-out paths, so they declare 1.10.0's pending codemode namespaces
+  like `/mcp` does.
+
+1.10.0 supplies `0014`'s behavior (see its section below). It supplies none of the others: upstream
+still only declares `inputLimits.images.maxPerRequest` (`0011`), has no rejected-refresh recognition
+(`0010`), host MCP state (`0009`), RPC or saved-session sharing (`0007`) or distribution policy (`0001`
+to `0003`), and its catalog lists none of the four added providers.
+
+1.6.1 counts a stored credential as configured only when it resolves (upstream
+[#12164](https://github.com/earendil-works/pi/issues/12164), for a failing `!command` key). A credential
+that `0010` marks does not resolve, so `getProviderAuthStatus` now reports
+`{ configured: false, source: "stored" }` for it (1.5.1 said `configured: true`). 1.6.0 sends
+instructions as `system` to every OpenAI-compatible host but OpenAI's own API. OrcaRouter, Audn and
+SilkCompute already declared `supportsDeveloperRole: false`; Abliteration, which declared nothing and
+received `developer` on 1.5.1, now receives `system` too.
+
+On Windows, every reproducible failure of the native suite also fails unpatched. The same 16 `ai`
+tests fail unpatched: five name `gpt-6.3-astra` and eleven expect Qwen Token Plan thinking data
+([#13023](https://github.com/earendil-works/pi/pull/13023)), both added to the catalog generator on
+11 December, after the pinned catalog was cut. `check`'s `tsc` step fails on both trees at the same five
+`gpt-6.3-astra` uses; its later steps pass when run alone. Chord fails the same 96 tests in the same 28
+files unpatched (symlinks without symlink privilege, `D:` paths imported as URLs, POSIX file modes, file
+locks, `npm` spawned without `.cmd`, Unix sockets and timeouts), and unpatched it also fails the
+package-boundary test that `0005` fixes. Twelve coding-agent tests fail on both trees: 1.5.1's kinds
+(a file symlink in `auth-storage`, the grep folder-glob case, `SIGTERM` and Bun's `B:` entry path in three
+`subagent-extension` cases, the compaction summary's `1,234`, which an `en-DE` host formats `1.234`, and
+the directory `chmod` case in `session-manager/file-operations`) and new 1.10.0 tests that assume POSIX:
+`agent-dir-arg` expects `/b` below the current drive where pi reads Git Bash's drive `B:`, two
+`format-resume-command` cases expect POSIX paths unquoted, and `extensions-discovery` and
+`resource-loader` create file symlinks. In the files `0005` and `0008` touch, unpatched fails 40 more
+tests that they fix. The thirteenth patched failure, the session selector's progressive reload after a
+delete, failed once under the full run's load and passed in three reruns and unpatched. Durable's
+memory-proportion test now fails in every run on both trees; unpatched, durable also fails five symlink
+cases that `0005` fixes.
+
+Since [`97096b4`](https://github.com/earendil-works/pi/commit/97096b4) the env tests' global setup
+builds their daemon with the `cargo` on `PATH`, so `scripts/checks/pi-workspace.mjs` now puts the cargo
+it builds the daemon with on `PATH`; the full run above predates that and ran no env test. Env then failed
+two tests: its connection-close case fails on both trees, and a cancelled daemon listing timed out once
+under load and passed alone twice and unpatched.
+
+1.10.0 was qualified on 18 December 2026 against the staged `1.10.0+vengeance.1`, payload hash
+`bbefccd615350d900b8896c7a185334d884d680675e5044692e3e154b4f52407`. `0010` then gained the Google AI
+Ultra flow, so the `check` and per-patch `ai` and `coding-agent` lines below were rerun on a checkout
+prepared from the final series and built like the Engine. The other lines ran on the earlier build, which
+differs only in `google-ai-ultra.ts` and `oauth-refresh-rejection.test.ts`, and no other test reaches
+that flow. The final series stages with payload hash
+`f460991431cc1320ff5cb08ab187c4898bcc86d34cf18e9576b2c9a3e6ad2e88`.
+
+Native runs set `QA_TMP_ROOT` outside the repository and `QA_PI_SOURCE` to a short junction to the
+staged checkout. From an app worktree the default temporary root lies inside the main
+checkout, where `resource-loader.test.ts` finds its `AGENTS.md`, and the long source path wraps a
+width-120 render in `tool-execution-component.test.ts`. Unpatched `v1.10.0` was built like the Engine
+(`npm ci --ignore-scripts`, the pinned catalog hydrated, `npm run build:offline`) and run through the
+same harness.
 
 ```text
 node scripts/checks/pi-workspace.mjs check
-  ✓ isolated native Engine checks passed
+  Biome: no changes and two infos, then a warning that stops the check: the upstream suppression in
+  chord's src/react/hooks.ts:57 is unused. No patch touches chord, the series without 0010's Google
+  AI Ultra change warns too, the earlier run did not, and Biome started from Git Bash never does
+the check's later steps, run directly with temporary HOME, TEMP and PI_CODING_AGENT_DIR
+  pinned and runtime dependencies, imports, entry graphs, install lock: pass
+  tsc --noEmit: five TS2345 in ai tests that name gpt-6.3-astra (unpatched too)
+  examples tsc --noEmit and check-browser-smoke.mjs: pass
 node scripts/checks/pi-workspace.mjs
-  scripts 61/61, agent 94, ai 1920 (893 skipped), codemode 231, env 99 (20 skipped), evals 54,
-  mcp 130 (2 skipped), schema 8744 (9 expected fail), telemetry 52, tui 1303
-  chord 55 failed, 3172 passed; coding-agent 7 failed, 3140 passed; durable 2 failed, 1924 passed
+  scripts 66/66, agent 96, codemode 311, evals 54, mcp 203 (3 skipped),
+  schema 8744 (9 expected fail, 2 skipped), telemetry 52, tui 1393
+  ai 16 failed, 2170 passed (900 skipped); chord 96 failed, 5562 passed (109 skipped)
+  coding-agent 13 failed, 3375 passed (78 skipped); durable 1 failed, 2094 passed (11 skipped)
+node scripts/checks/pi-workspace.mjs env
+  2 failed, 131 passed (85 skipped)
 node scripts/checks/pi-workspace.mjs durable --config vitest.store.config.ts
-  Tests  550 passed | 5 skipped (555)
+  Tests  557 passed | 5 skipped (562)
 node scripts/checks/pi-workspace.mjs durable --config test-workers/vitest.config.ts
-  Tests  37 passed (37)
+  Tests  42 passed (42)
+node scripts/checks/pi-workspace.mjs ai <the patches' tests, OAuth flows, runtime and images>
+  20 files, 181 passed (48 skipped: live image tests); with upstream's google-ai-ultra.ts,
+  oauth-refresh-rejection's two Google AI Ultra cases fail
+node scripts/checks/pi-workspace.mjs coding-agent <the patches' tests and MCP, share, model suites>
+  16 files, 325 passed (2 skipped)
 node scripts/checks/pi-catalog.mjs
-  ✓ native catalog: Haiku capabilities, pricing and Off thinking; Sonnet cache price; Fable 5.2; OrcaRouter; Audn
+  ✓ native catalog: Haiku capabilities, pricing and Off thinking; Sonnet cache price; Fable 5.2; OrcaRouter; Audn; SilkCompute
 ```
 
-Every failure also fails on unpatched `v1.5.1`, built with `build:offline` and run through the same harness,
-which fails more. Chord's 55 are Windows assumptions (POSIX file modes, symlinks, `D:` paths imported as
-URLs, file locks and `SIGTERM`); unpatched, it also fails the package-boundary test that `0005` fixes.
-Unpatched durable fails seven: `0005` fixes five symlink cases, and the other two, an idle-scope recompute
-and a streamed tool-call partial, exceed vitest's five-second timeout on both trees. Its memory-proportion
-test failed once on the patched tree and passed in two reruns. Because `npm test` stops durable at its first
-failure, the full run skips its later passes. The store and worker passes ran separately above; the
-zero-retention pass did not, because the harness strips `PI_` variables.
+Because `npm test` stops durable at its first failure, the full run skips its later passes. The store and
+worker passes ran separately above; the zero-retention pass did not, because the harness strips `PI_`
+variables.
 
 Patch `0010` raises the `./models` budget from 20 to 21 files for
 `auth/oauth-error.ts`, which rejected-refresh recognition adds to that entry.
@@ -137,12 +196,13 @@ refresh failed so a retry can succeed, and so it kept counting a provider as ava
 token endpoint had rejected the refresh token: every request, including extensions' choice of "any
 signed-in provider" (for example an auto-title model), picked it and failed with another token
 request. A refresh by one of the built-in OAuth flows (OpenAI, OpenAI Codex, Anthropic, xAI, Kimi
-Code and Radius) now reports a token endpoint error response with a JSON body as
+Code, Radius and Google AI Ultra) now reports a token endpoint error response with a JSON body as
 `OAuthEndpointError`, directly or (Anthropic's) as the thrown error's `cause`, with the HTTP status
 and the error code: the RFC 6749 `error` string, or the `code` of the `error` object OpenAI's
 authorization server sends. Some flows raise it from login too, which never marks a credential. Only
 a rejected refresh token marks the stored credential: `invalid_grant`, or OpenAI's
-`refresh_token_expired`, `refresh_token_reused` or `refresh_token_invalidated`, with HTTP 400 or 401. The credential keeps every field and gains `refreshRejectedAt` (epoch milliseconds) under the
+`refresh_token_expired`, `refresh_token_reused` or `refresh_token_invalidated`, with HTTP 400 or 401.
+The credential keeps every field and gains `refreshRejectedAt` (epoch milliseconds) under the
 same credential-store lock as the refresh. Timeouts, network errors, server errors, cancellation,
 lock failures and other error codes never mark it. A marked credential leaves its provider
 unconfigured, since a stored credential owns its provider and environment keys do not replace it:
@@ -160,15 +220,20 @@ every provider's available models again, with their filters, and resolves once s
 without reloading models.json or rebuilding providers, so catalog refreshes in flight keep running.
 Prompting or selecting a model of that provider names the expired sign-in instead of a missing API
 key. A new login replaces the credential, which clears the mark; upstream builds and older Vengeance
-builds ignore the field. The interactive `/login` selector, which Vengeance does not show, infers a
-stored credential's type from `isUsingOAuth` and so labels an expired sign-in as a configured API
-key. GitHub Copilot, Meta and OpenRouter have no RFC 6749 refresh grant and are unchanged. Lazily
-loaded OAuth flows are bundled with their own copy of the error module, so recognition uses a
-registered symbol, not `instanceof`. The native `oauth-refresh-rejection.test.ts` (pi-ai),
-`model-runtime-oauth-rejection.test.ts` and the expired sign-in case of
-`suite/agent-session-prompt.test.ts` qualify it, with the existing OAuth flow, `models-runtime`,
-model runtime and model registry suites for the unchanged behavior. Retire it when upstream
-recognizes rejected refresh tokens and stops offering their providers.
+builds ignore the field. `getProviderAuthStatus` reports a marked credential as stored but not
+configured, so the interactive `/login` selector, which Vengeance does not show, lists it as a stored
+key that did not resolve. GitHub Copilot, Meta and OpenRouter have no RFC 6749 refresh grant and are
+unchanged. Google AI Ultra, new in 1.10.0, still answers `invalid_grant` and `unauthorized_client`, the
+two refresh errors Google documents as final, with its own "sign in again" message; only `invalid_grant`
+marks the credential, because `unauthorized_client` is not one of the rejection codes above. A stored
+Google credential without a usable DPoP key fails with the same message before any token request and is
+not marked. Lazily loaded OAuth flows are bundled with their own copy of the error module, so
+recognition uses a registered symbol, not `instanceof`. The native `oauth-refresh-rejection.test.ts`
+(pi-ai, including Google AI Ultra's DPoP-signed refresh), `model-runtime-oauth-rejection.test.ts` and
+the expired sign-in case of `suite/agent-session-prompt.test.ts` qualify it, with the existing OAuth
+flow suites (`google-ai-ultra-oauth.test.ts` keeps upstream's message), `models-runtime`, model runtime
+and model registry suites for the unchanged behavior. Retire it when upstream recognizes rejected
+refresh tokens and stops offering their providers.
 
 Patch `0011` applies `inputLimits.images.maxPerRequest`, which upstream only declares. Before each
 request `transformMessages` keeps the newest images up to the limit and replaces each run of older
@@ -182,7 +247,7 @@ Extension/package updates and model catalog refreshes remain native operations. 
 the CLI, RPC entry and the SDK all come from our source checkout. Internal runtime packages are
 packed locally and substituted into upstream's installation lock; external dependencies stay pinned.
 
-The compatibility patch keeps the native package version and SDK `VERSION` at `1.5.1`.
+The compatibility patch keeps the native package version and SDK `VERSION` at `1.10.0`.
 Some extensions require a dotted upstream release and reject SemVer build metadata. Distribution
 identity lives in `package.json`'s `vengeance.version`, the engine manifest and CLI `--version`.
 Install-change detection compares the distribution identity, including builds on the same upstream base.
@@ -209,31 +274,26 @@ cannot be turned off, so a saved Off or Minimal moves to Low, Medium to High and
 The API accepts images but the model ignores them, so the model is declared text-only and the composer
 says so. Instructions stay in `system` and the output limit travels as `max_tokens`.
 
-Patch `0014` makes Claude Fable 5.2 (`claude-fable-5-2`, released 9 November 2026) available. 1.5.1 adds
-it to the catalog generator ([`0d1793c`](https://github.com/earendil-works/pi/commit/0d1793c)), but the
-catalog its release commit pins (`sha256-175c0d73533fad08fdd1554932a4993c37564d2a2ea084cbcc2126772fbf906f`)
-still lacks it. pi.dev's runtime catalog listed it later on 10 November, with the same fields as the
-patch's entry, so an Engine without the patch shows it only after a catalog refresh, and the subscription
-still refuses it. The patch adds the entry beside the catalog's Anthropic models, and the catalog's own
-entry of the same id wins once it lists one. It has Fable 5.1's shape at Fable 5.2's prices ($8 and $40
-per million input and output tokens, $0.20 cache reads, $10 cache writes), a 1M context and 128k output.
-Thinking is adaptive and cannot be turned off, and Opus 5 is the fallback for requests its safety
-classifiers refuse.
-The subscription refuses Fable 5.2 to a Claude Code identity older than 2.1.290 with
-`claude_code_version_too_old` (upstream issues
+Patch `0014` is retired. It made Claude Fable 5.2 (`claude-fable-5-2`) available on 1.5.1, whose pinned
+catalog lacked it, and raised the Claude Code OAuth identity to 2.1.322, because the subscription refuses
+Fable 5.2 to identities older than 2.1.290 (upstream issues
 [11969](https://github.com/earendil-works/pi/issues/11969) and
-[11989](https://github.com/earendil-works/pi/issues/11989)), so the patch also raises the OAuth identity from
-2.1.280 to 2.1.322, as upstream main does after 1.5.1; 1.5.1 still claims 2.1.280. The native
-`anthropic-fable-5-2.test.ts` qualifies the entry, the runtime model list and the OAuth identity, and
-upstream's Fable 5.2 case in `anthropic-mid-conversation-effort.test.ts` passes against the entry, apart
-from the OpenRouter assertion the patch drops (see the 1.5.1 rebase above); `scripts/checks/pi-catalog.mjs`
-checks the staged entry. Retire it when the base's pinned catalog lists Fable 5.2 and its identity is
-2.1.290 or newer.
+[11989](https://github.com/earendil-works/pi/issues/11989)). Both retirement criteria hold on 1.10.0: its
+pinned catalog `sha256-06f4aa900bf508b51715f729198d49f942a0f4e07cfb4b628bf28c00d32b371b` lists Anthropic's
+`claude-fable-5-2` with the patch's fields (prices, limits, thinking levels, compatibility flags, the Opus 5
+fallback, prompt-cache and image limits) and OpenRouter's `anthropic/claude-fable-5.2`, and
+`anthropic-messages.ts` claims 2.1.322. On 18 December 2026 the retired `anthropic-fable-5-2.test.ts` and
+upstream's `anthropic-mid-conversation-effort.test.ts`, with the OpenRouter assertion `0014` had to drop on
+1.5.1, passed 18 tests against unpatched `v1.10.0` through the harness. `scripts/checks/pi-catalog.mjs`
+still checks the staged Fable 5.2 entry.
 
-Patch `0015` adds SilkCompute's five abliterated models as a native provider with API-key login,
+Patch `0015` adds SilkCompute's six abliterated models as a native provider with API-key login,
 `SILK_API_KEY` discovery and Kimi K3.1 Pro Uncensored as the default model: `kimi-k3.1-pro-uncensored`,
-`deepseek-v4.1-flash-1017-uncensored`, `glm-5.3-uncensored`, `glm-5.3-flash-uncensored` and
-`hy4-uncensored`. SilkCompute's standard models are not included. Limits come from
+`deepseek-v4.1-flash-1214-uncensored`, `deepseek-v4.1-flash-1017-uncensored`, `glm-5.3-uncensored`,
+`glm-5.3-flash-uncensored` and `hy4-uncensored`. SilkCompute's standard models are not included. The 1214
+model, formerly patch `0016`, has a 1048576 context, 131072 output, text and image input, and costs $0.24
+input, $0.90 output and $0.038 cached input per million tokens, from SilkCompute's public models page and
+docs on 14 December 2026. Limits come from
 `GET https://api.silkcompute.com/v1/models` and prices from silkcompute.com/models, which lists no cache
 write price, so writes cost the input price. The ladder is Off, Low, High and Max. Off sends `none`, which
 stopped every model from reasoning on 12 November 2026, and SilkCompute answers `minimal`, `medium` and
@@ -244,9 +304,3 @@ cap. Instructions stay in `system` and the output limit travels as
 `max_tokens`. The native `silkcompute.test.ts` qualifies login, environment discovery, the ladder and each
 model's limits, inputs and prices; `scripts/checks/pi-catalog.mjs` checks the staged entries. Retire it
 when upstream supplies qualified support.
-
-Patch `0016` adds DeepSeek V4.1 Flash 1214 Uncensored (`deepseek-v4.1-flash-1214-uncensored`) to that
-provider: 1048576 context, 131072 output, text and images, and $0.24 input, $0.90 output and $0.038 cached
-input per million tokens, from SilkCompute's public models page and docs on 14 December 2026. It shares
-`0015`'s ladder, request shape and default model. `silkcompute.test.ts` and
-`scripts/checks/pi-catalog.mjs` cover it. Retire it with `0015`.

@@ -75,7 +75,6 @@ function cleanPrimeOptions(
     appendSystemPrompt: cleanList(options.appendSystemPrompt),
     skills: cleanList(options.skills),
     promptTemplates: cleanList(options.promptTemplates),
-    models: cleanList(options.models),
     autonomous: cleanAutonomous(options.autonomous)
   }
   const entries = Object.entries(normalized).filter(([, value]) => value !== undefined)

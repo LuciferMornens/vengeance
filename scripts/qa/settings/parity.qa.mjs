@@ -41,7 +41,10 @@ const SECTION_LABELS = {
 const SDK_DEFAULTS = {
   defaultThinkingLevel: () => engine.getDefaultThinkingLevel(),
   hideThinkingBlock: () => engine.getHideThinkingBlock(),
-  showCacheMissNotices: () => engine.getShowCacheMissNotices(),
+  'notices.cacheMisses': () => engine.getNotices().cacheMisses,
+  'notices.cacheWarming': () => engine.getNotices().cacheWarming,
+  'notices.compactionCosts': () => engine.getNotices().compactionCosts,
+  'notices.reasoningDrops': () => engine.getNotices().reasoningDrops,
   cacheWarming: () => engine.getCacheWarmingMode(),
   steeringMode: () => engine.getSteeringMode(),
   followUpMode: () => engine.getFollowUpMode(),
@@ -80,7 +83,6 @@ const SDK_DEFAULTS = {
   'retry.provider.maxRetryDelayMs': () => engine.getProviderRetrySettings().maxRetryDelayMs,
   enableSkillCommands: () => engine.getEnableSkillCommands(),
   collapseChangelog: () => engine.getCollapseChangelog(),
-  enableInstallTelemetry: () => engine.getEnableInstallTelemetry(),
   enableAnalytics: () => engine.getEnableAnalytics()
 }
 

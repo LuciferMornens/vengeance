@@ -334,11 +334,22 @@ async function suiteBody(fixture, app, checks) {
           await app.page
             .getByText(`${MODEL_NAME} can’t read images, so Engine 2 will refuse this message.`)
             .waitFor()
-          const { requests, messages } = await sendTurn(app, server, REPLY_PROMPT, [])
+          const from = server.requests.length
+          const seen = assistantMessages(await app.agentState()).length
+          await app.sendRefused(REPLY_PROMPT)
+          const messages = assistantMessages(await app.agentState()).slice(seen)
+          const requests = server.requests
+            .slice(from)
+            .filter((request) => request.method === 'POST')
           assert.equal(messages.length, 0, 'no response follows the refused message')
           assert.equal(requests.length, 0, 'a refused turn reaches no provider')
           await app.page.getByText(`${MODEL_NAME} can’t read images`, { exact: true }).waitFor()
           await app.screenshot(`audn-${engine.id}-image-refused`)
+          // Engine 2 records a message only once it admits it, so this one came back: clear it for later turns.
+          const composer = await app.composer()
+          assert.equal(await composer.inputValue(), REPLY_PROMPT, 'the refused message is back')
+          await app.page.getByRole('button', { name: 'Remove red.png', exact: true }).click()
+          await composer.fill('')
         }
       )
 

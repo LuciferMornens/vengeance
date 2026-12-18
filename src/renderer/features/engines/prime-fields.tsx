@@ -3,19 +3,14 @@ import { Badge, Select } from '../../ui'
 import { ListEditor, NumberField, TextField } from '../settings/controls'
 import { Row } from '../settings/layout'
 import { useResolved, useSettings } from '../settings/store'
-import type { PrimeFieldDefinition } from './prime-schema'
+import {
+  PRIME_GLOBAL_ONLY_KEYS,
+  PRIME_PROJECT_OFF_ONLY_KEYS,
+  type PrimeFieldDefinition
+} from './prime-schema'
 
 const DEFAULT_CHOICE = '__engine_default__'
 const CUSTOM_LIMIT = '__custom_limit__'
-const GLOBAL_ONLY_KEYS = new Set([
-  'allowedModels',
-  'updateChannel',
-  'rlmMaxDepth',
-  'idleEvictionMinutes',
-  'sessionArchiveMaxAgeDays',
-  'sessionArchiveMaxSessions',
-  'telemetry.noticeShown'
-])
 const TERMINAL_ONLY_KEYS = new Set([
   'theme',
   'chatDetail',
@@ -87,23 +82,28 @@ function PrimeFieldControl({
   field,
   value,
   disabled,
+  offOnly,
   onChange
 }: {
   field: PrimeFieldDefinition
   value: JsonValue | undefined
   disabled: boolean
+  /** The value can only turn the switch off; `true` here is the same as leaving it unset. */
+  offOnly: boolean
   onChange: (next: JsonValue | undefined) => void
 }) {
   const { control } = field
   if (control.kind === 'boolean') {
+    const selected =
+      value === false || (value === true && !offOnly) ? String(value) : DEFAULT_CHOICE
     return (
       <Select
-        value={typeof value === 'boolean' ? String(value) : DEFAULT_CHOICE}
+        value={selected}
         disabled={disabled}
         onValueChange={(next) => onChange(next === DEFAULT_CHOICE ? undefined : next === 'true')}
         options={[
           { value: DEFAULT_CHOICE, label: 'Engine default' },
-          { value: 'true', label: 'On' },
+          ...(offOnly ? [] : [{ value: 'true', label: 'On' }]),
           { value: 'false', label: 'Off' }
         ]}
       />
@@ -182,7 +182,9 @@ export function PrimeSettingField({ field }: { field: PrimeFieldDefinition }) {
   const scope = useSettings((state) => state.scope)
   const setSetting = useSettings((state) => state.set)
   const override = useSettings((state) => state.snapshot?.envOverrides[field.key])
-  const globalOnlyHere = scope === 'project' && GLOBAL_ONLY_KEYS.has(field.key)
+  const globalOnly = PRIME_GLOBAL_ONLY_KEYS.has(field.key)
+  const globalOnlyHere = scope === 'project' && globalOnly
+  const offOnlyHere = scope === 'project' && PRIME_PROJECT_OFF_ONLY_KEYS.has(field.key)
   const disabled = !!override || globalOnlyHere
   const terminalOnly =
     TERMINAL_ONLY_KEYS.has(field.key) ||
@@ -195,29 +197,39 @@ export function PrimeSettingField({ field }: { field: PrimeFieldDefinition }) {
       field={field}
       value={override?.value ?? value}
       disabled={disabled}
+      offOnly={offOnlyHere}
       onChange={(next) => void setSetting(field.key, next, undefined, effect)}
     />
   )
+  const description = offOnlyHere
+    ? [field.description, 'A project can only turn this off.'].filter(Boolean).join(' ')
+    : field.description
   const fullWidth = field.control.kind === 'text' || field.control.kind === 'list'
   return (
     <Row
       settingKey={field.key}
       label={field.label}
-      description={override ? `Set by ${override.variable}.` : field.description}
+      description={override ? `Set by ${override.variable}.` : description}
       badges={
         <>
           {globalOnlyHere && <Badge>Global only</Badge>}
           {scope === 'project' && !resolved.setHere && resolved.globalValue !== undefined && (
             <Badge>Inherited</Badge>
           )}
-          {scope === 'project' && resolved.setHere && <Badge>Project</Badge>}
-          {scope === 'global' && resolved.projectValue !== undefined && (
+          {scope === 'project' &&
+            resolved.setHere &&
+            (globalOnly ? (
+              <Badge tone="warning">Ignored in project</Badge>
+            ) : (
+              <Badge>Project</Badge>
+            ))}
+          {scope === 'global' && !globalOnly && resolved.projectValue !== undefined && (
             <Badge>Overridden in project</Badge>
           )}
         </>
       }
       onReset={
-        resolved.setHere && !disabled
+        resolved.setHere && !override
           ? () => void setSetting(field.key, undefined, undefined, effect)
           : undefined
       }

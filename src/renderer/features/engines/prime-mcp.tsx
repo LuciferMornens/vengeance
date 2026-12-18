@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { ChevronRight, Pencil, Plus, RefreshCw, RotateCw, Server, Trash2 } from 'lucide-react'
-import type { JsonObject, JsonValue, McpServerStatus } from '@shared/api/settings'
+import type { JsonObject, JsonValue, McpServerStatus, SettingsScope } from '@shared/api/settings'
 import { cn } from '../../lib/cn'
 import { invoke } from '../../lib/ipc'
 import { Badge, Button, Dialog, IconButton, Input, Select, Switch } from '../../ui'
@@ -14,7 +14,7 @@ import {
 import { canReconnectInSessions, reconnectInSessions, useWorkspaceMcp } from '../mcp/workspace'
 import { KeyValueEditor, ListEditor, NumberField } from '../settings/controls'
 import { LoginDialog, useLoginFlow } from '../settings/auth-flow'
-import { afterEngineConfigChange, agentsForEngine } from '../settings/engines'
+import { afterEngineConfigChange } from '../settings/engines'
 import { settingsInvokeForFolder } from '../settings/ipc'
 import { Group, Note, Row } from '../settings/layout'
 import { ProcessLog, useRuns } from '../settings/process-log'
@@ -51,58 +51,20 @@ function environmentReferences(value: JsonValue | undefined): Record<string, str
   )
 }
 
-function mergeServerConfig(global: JsonObject, project: JsonObject): JsonObject {
-  const merged = { ...global }
-  for (const [key, value] of Object.entries(project)) {
-    if (value === null || value === undefined) continue
-    const nested = value && typeof value === 'object' && !Array.isArray(value)
-    merged[key] = nested ? mergeServerConfig(objectValue(merged[key]), value) : value
-  }
-  return merged
-}
-
-function projectServerOverlay(
-  initial: JsonObject,
-  edited: JsonObject,
-  local: JsonObject,
-  inherited: JsonObject,
-  path: string[] = []
-): JsonObject {
-  const overlay = { ...local }
-  for (const key of new Set([...Object.keys(initial), ...Object.keys(edited)])) {
-    const before = initial[key]
-    const after = edited[key]
-    if (after === undefined) {
-      if (local[key] !== undefined) delete overlay[key]
-      else if (inherited[key] !== undefined && inherited[key] !== null) {
-        throw new Error(`Edit global settings to remove inherited ${[...path, key].join('.')}.`)
-      }
-    } else if (after !== null && typeof after === 'object' && !Array.isArray(after)) {
-      const nested = projectServerOverlay(
-        objectValue(before),
-        after,
-        objectValue(local[key]),
-        objectValue(inherited[key]),
-        [...path, key]
-      )
-      if (Object.keys(nested).length > 0 || local[key] !== undefined) overlay[key] = nested
-    } else if (JSON.stringify(before) !== JSON.stringify(after)) {
-      overlay[key] = after
-    }
-  }
-  return overlay
+/** Where a server runs: its URL or its executable. */
+function serverTarget(config: JsonObject): string {
+  return config.type === 'http' ? stringValue(config.url) : stringValue(config.command)
 }
 
 interface PrimeMcpEditorProps {
   name: string | null
   initial: JsonObject
-  project: boolean
   names: string[]
   onClose: () => void
   onSave: (name: string, config: JsonObject) => Promise<void>
 }
 
-function PrimeMcpEditor({ name, initial, project, names, onClose, onSave }: PrimeMcpEditorProps) {
+function PrimeMcpEditor({ name, initial, names, onClose, onSave }: PrimeMcpEditorProps) {
   const [draftName, setDraftName] = useState(name ?? '')
   const [draft, setDraft] = useState<JsonObject>(initial)
   const [saving, setSaving] = useState(false)
@@ -157,11 +119,7 @@ function PrimeMcpEditor({ name, initial, project, names, onClose, onSave }: Prim
         if (!open && !saving) onClose()
       }}
       title={name ? `Edit ${name}` : 'Add MCP server'}
-      description={
-        project
-          ? 'Project saves changed values. Remove inherited values in global settings.'
-          : 'Configure the connection, credentials and tool access for Engine 2.'
-      }
+      description="Configure the connection, credentials and tool access for Engine 2."
       icon={<Server />}
       size="editor"
       persistent
@@ -396,6 +354,31 @@ function ReconnectButton({ name, live }: { name: string; live: WorkspaceMcpServe
   )
 }
 
+/** The confirmation under a row whose removal was asked for. */
+function RemovePrompt({
+  question,
+  writing,
+  onRemove,
+  onKeep
+}: {
+  question: string
+  writing: boolean
+  onRemove: () => void
+  onKeep: () => void
+}) {
+  return (
+    <>
+      <span className="text-xs text-fg-2">{question}</span>
+      <Button size="xs" variant="danger" loading={writing} onClick={onRemove}>
+        Remove
+      </Button>
+      <Button size="xs" variant="ghost" onClick={onKeep}>
+        Keep
+      </Button>
+    </>
+  )
+}
+
 /** A connection's sign-in and setup actions and tool count; empty when it offers none. */
 function connectionActions({
   name,
@@ -458,13 +441,12 @@ function connectionActions({
 export function PrimeMcpSection() {
   const resolved = useResolved('mcpServers')
   const replaceSnapshot = useSettings((state) => state.replaceSnapshot)
-  const scope = useSettings((state) => state.scope)
-  const globalServers = objectValue(resolved.globalValue)
+  // Engine 2 starts the global settings' servers only. A repository can supply its project's
+  // settings, so the servers listed there never load and can only be removed.
+  const servers = objectValue(resolved.globalValue)
   const projectServers = objectValue(resolved.projectValue)
-  const servers =
-    scope === 'project' ? mergeServerConfig(globalServers, projectServers) : globalServers
   const [editing, setEditing] = useState<{ name: string | null; config: JsonObject } | null>(null)
-  const [removing, setRemoving] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<{ name: string; scope: SettingsScope } | null>(null)
   const [statuses, setStatuses] = useState<McpServerStatus[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -490,7 +472,7 @@ export function PrimeMcpSection() {
 
   useEffect(() => {
     void reload()
-  }, [reload, resolved.value])
+  }, [reload, resolved.globalValue])
 
   const loginFlow = useLoginFlow((ok) => {
     if (ok) void reload()
@@ -535,7 +517,7 @@ export function PrimeMcpSection() {
     if (run?.status === 'ok') void reload()
   }, [run?.status, reload])
 
-  const writeServer = async (name: string, config: JsonObject | undefined) => {
+  const write = async (scope: SettingsScope, name: string, config: JsonObject | undefined) => {
     const snapshot = await settingsInvokeForFolder('prime', workspace, 'settings:set', {
       scope,
       cwd: workspace,
@@ -543,30 +525,20 @@ export function PrimeMcpSection() {
       value: config
     })
     if (useSettings.getState().engine === 'prime') replaceSnapshot(snapshot)
-    const affected =
-      scope === 'project' ? { agentIds: agentsForEngine('prime', workspace), patch: {} } : undefined
-    afterEngineConfigChange('restart', affected, 'prime', 'MCP servers changed.')
+  }
+
+  /** Every Engine 2 session reads the global servers as it starts. */
+  const writeServer = async (name: string, config: JsonObject | undefined) => {
+    await write('global', name, config)
+    afterEngineConfigChange('restart', undefined, 'prime', 'MCP servers changed.')
     await reload()
   }
 
-  const save = async (name: string, config: JsonObject) => {
-    const next =
-      scope === 'project' && editing?.name
-        ? projectServerOverlay(
-            editing.config,
-            config,
-            objectValue(projectServers[name]),
-            objectValue(globalServers[name])
-          )
-        : config
-    await writeServer(name, next)
-  }
-
-  const updateServer = async (name: string, config: JsonObject | undefined) => {
+  const change = async (action: () => Promise<void>) => {
     setWriting(true)
     setError(null)
     try {
-      await writeServer(name, config)
+      await action()
       setRemoving(null)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -574,6 +546,9 @@ export function PrimeMcpSection() {
       setWriting(false)
     }
   }
+
+  const asksRemoval = (name: string, scope: SettingsScope) =>
+    removing?.name === name && removing.scope === scope
 
   const native = statuses.filter((status) => servers[status.name] === undefined)
   const setUp = native.filter((status) => SET_UP_STATES.has(status.state) || live.has(status.name))
@@ -626,7 +601,7 @@ export function PrimeMcpSection() {
         </p>
       )}
       {run && <ProcessLog run={run} onDismiss={() => setRunId(null)} className="mb-5" />}
-      <Group title={scope === 'project' ? 'Project servers' : 'Global servers'}>
+      <Group title="Global servers">
         {Object.keys(servers).length === 0 && (
           <Note>
             Add a local executable or an HTTP server to give Engine 2 access to its tools.
@@ -635,7 +610,6 @@ export function PrimeMcpSection() {
         {Object.entries(servers).map(([name, value]) => {
           const config = objectValue(value)
           const status = statuses.find((item) => item.name === name)
-          const inherited = scope === 'project' && projectServers[name] === undefined
           const liveEntry = config.enabled === false ? undefined : live.get(name)
           const actions = connectionActions({
             name,
@@ -648,10 +622,7 @@ export function PrimeMcpSection() {
             <Row
               key={name}
               label={name}
-              description={
-                status?.error ??
-                (config.type === 'http' ? stringValue(config.url) : stringValue(config.command))
-              }
+              description={status?.error ?? serverTarget(config)}
               badges={
                 <ServerState
                   live={liveEntry}
@@ -659,28 +630,16 @@ export function PrimeMcpSection() {
                 />
               }
               below={
-                actions.length > 0 || removing === name ? (
+                actions.length > 0 || asksRemoval(name, 'global') ? (
                   <div className="flex flex-wrap items-center gap-2">
                     {actions}
-                    {removing === name && (
-                      <>
-                        <span className="text-xs text-fg-2">
-                          {scope === 'project'
-                            ? 'Remove this project override?'
-                            : 'Remove this configuration?'}
-                        </span>
-                        <Button
-                          size="xs"
-                          variant="danger"
-                          loading={writing}
-                          onClick={() => void updateServer(name, undefined)}
-                        >
-                          Remove
-                        </Button>
-                        <Button size="xs" variant="ghost" onClick={() => setRemoving(null)}>
-                          Keep
-                        </Button>
-                      </>
+                    {asksRemoval(name, 'global') && (
+                      <RemovePrompt
+                        question="Remove this configuration?"
+                        writing={writing}
+                        onRemove={() => void change(() => writeServer(name, undefined))}
+                        onKeep={() => setRemoving(null)}
+                      />
                     )}
                   </div>
                 ) : undefined
@@ -692,9 +651,9 @@ export function PrimeMcpSection() {
                   <Pencil />
                 </IconButton>
                 <IconButton
-                  label={inherited ? `${name} is inherited from global settings` : `Remove ${name}`}
-                  disabled={inherited || writing}
-                  onClick={() => setRemoving(name)}
+                  label={`Remove ${name}`}
+                  disabled={writing}
+                  onClick={() => setRemoving({ name, scope: 'global' })}
                 >
                   <Trash2 />
                 </IconButton>
@@ -703,10 +662,7 @@ export function PrimeMcpSection() {
                   checked={config.enabled !== false}
                   disabled={writing}
                   onCheckedChange={(enabled) =>
-                    void updateServer(name, {
-                      ...(scope === 'project' ? objectValue(projectServers[name]) : config),
-                      enabled
-                    })
+                    void change(() => writeServer(name, { ...config, enabled }))
                   }
                 />
               </div>
@@ -714,6 +670,41 @@ export function PrimeMcpSection() {
           )
         })}
       </Group>
+      {Object.keys(projectServers).length > 0 && (
+        <Group
+          title="This project"
+          description="Listed in the project’s settings, which Engine 2 never starts servers from. To use one, add it as a global server."
+        >
+          {Object.entries(projectServers).map(([name, value]) => (
+            <Row
+              key={name}
+              label={name}
+              description={serverTarget(objectValue(value))}
+              badges={<Badge>Not loaded</Badge>}
+              below={
+                asksRemoval(name, 'project') ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <RemovePrompt
+                      question="Remove it from this project’s settings?"
+                      writing={writing}
+                      onRemove={() => void change(() => write('project', name, undefined))}
+                      onKeep={() => setRemoving(null)}
+                    />
+                  </div>
+                ) : undefined
+              }
+            >
+              <IconButton
+                label={`Remove ${name} from this project’s settings`}
+                disabled={writing}
+                onClick={() => setRemoving({ name, scope: 'project' })}
+              >
+                <Trash2 />
+              </IconButton>
+            </Row>
+          ))}
+        </Group>
+      )}
       {native.length > 0 && (
         <Group title="Native connections">
           {setUp.length === 0 && <Note>No catalog service is connected yet.</Note>}
@@ -739,10 +730,9 @@ export function PrimeMcpSection() {
         <PrimeMcpEditor
           name={editing.name}
           initial={editing.config}
-          project={scope === 'project'}
           names={Object.keys(servers)}
           onClose={() => setEditing(null)}
-          onSave={save}
+          onSave={writeServer}
         />
       )}
     </>

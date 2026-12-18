@@ -238,7 +238,7 @@ command palette and inspector are shared.
 
 |            | Engine                                                                                      | Engine 2                                                                                                                                               |
 | ---------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Built from | [pi](https://github.com/earendil-works/pi) `v1.5.1`, build `1.5.1+vengeance.3`              | [Prime Agent](https://github.com/PrimeIntellect-ai/prime-agent) `v0.10.2`, build `0.10.2+vengeance.4`                                                  |
+| Built from | [pi](https://github.com/earendil-works/pi) `v1.10.0`, build `1.10.0+vengeance.1`            | [Prime Agent](https://github.com/PrimeIntellect-ai/prime-agent) `v0.10.8`, build `0.10.8+vengeance.1`                                                  |
 | Runs on    | Electron's Node, so no separate Node install                                                | A native executable that includes its Python kernel package, skills and catalogs                                                                       |
 | Sessions   | One process per open session                                                                | Saved resident sessions that survive closing a tab and are listed under **Background sessions**                                                        |
 | Highlights | Extension gallery, extension dialogs and widgets, project-trust dialog, Abliteration models | Native subagents, goals, schedules (heartbeat and cron), side questions, trace inspection and export, native Fast and Ultrafast OpenAI speed transport |
@@ -478,7 +478,8 @@ installer.
   immediately. Partially streamed text from an unfinished turn is not guaranteed to replay.
 - **Images on text-only models.** The Engine sends the message without the images. Engine 2 refuses
   it unless its image model setting (**Settings → Models**) names a signed-in model that reads
-  images, which then answers that message. The composer says which will happen before you send.
+  images, which then answers that message. A refused message goes back to the composer to send again.
+  The composer says which will happen before you send.
 - **Switching engines.** A recovery copy stays with the source engine. Native goals, schedules and
   child workers do not transfer, and nonempty ephemeral sessions cannot switch.
 - **Subagent histories.** The sidebar lists main conversations. Subagent histories of both engines

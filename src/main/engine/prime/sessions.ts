@@ -53,7 +53,6 @@ export function primeCreatePayload(args: CreateAgentArgs): PrimeRecord {
       appendSystemPrompt: launch?.appendSystemPrompt ?? [],
       skills: launch?.skills ?? [],
       promptTemplates: launch?.promptTemplates ?? [],
-      models: launch?.models,
       autonomous: launch?.autonomous,
       executionMode: 'desktop'
     }

@@ -1,6 +1,7 @@
-// Engine 2 image turns on a text-only model: the composer says the message will be refused, the refused turn
-// shows its error under the message and reaches no provider, and `imageModel` routes the turn to a model that
-// reads images (or names itself when it cannot). Local fake provider, temporary accounts, no Python kernel.
+// Engine 2 image turns on a text-only model: the composer says the message will be refused, the refused message
+// leaves no row and comes back to the composer with its image while its error shows and no provider is reached,
+// and `imageModel` routes the resent message to a model that reads images (or names itself when it cannot).
+// Local fake provider, temporary accounts, no Python kernel.
 //
 //   npm run build && node scripts/qa/engines/image-refusal.qa.mjs
 import assert from 'node:assert/strict'
@@ -85,15 +86,28 @@ async function sendImage(app, server) {
   return server.requests.slice(from).filter((request) => request.method === 'POST')
 }
 
-/** The refused message stays in the transcript with its image, and no response follows it. */
-async function assertRefused(app, requests, refusal) {
+/** Send the pasted image on a turn Engine 2 refuses; resolves with the turn's transcript and provider requests. */
+async function sendRefusedImage(app, server) {
+  const from = server.requests.length
+  const entries = (await app.agentState()).entries.length
+  await app.sendRefused(PROMPT)
+  const requests = server.requests.slice(from).filter((request) => request.method === 'POST')
+  return { entries, requests }
+}
+
+/**
+ * Engine 2 records a message only once it admits it: the refused one leaves no row and comes back to the composer
+ * with its image, and no response follows.
+ */
+async function assertRefused(app, { entries, requests }, refusal) {
   assert.equal(requests.length, 0, 'a refused turn reaches no provider')
   const state = await app.agentState()
   assert.equal(state.phase, 'idle')
-  const last = state.entries.at(-1).message
-  assert.equal(last.role, 'user', 'no response follows the refused message')
-  assert.equal(last.content.filter((block) => block.type === 'image').length, 1)
+  assert.equal(state.entries.length, entries, 'the refused message leaves no row')
   assert.match(state.turnError.message, refusal)
+  const composer = await app.composer()
+  assert.equal(await composer.inputValue(), PROMPT, 'the message is back to send again')
+  assert.equal(await app.page.locator('[data-composer] img').count(), 1, 'with its image')
 }
 
 async function suiteBody(fixture, app, checks) {
@@ -123,11 +137,11 @@ async function suiteBody(fixture, app, checks) {
     await app.screenshot('engine2-image-refusal-notice')
   })
 
-  await checks.check('the refused turn shows its error and reaches no provider', async () => {
-    const requests = await sendImage(app, fixture.primeServer)
-    await assertRefused(app, requests, /^This turn attaches images, but the selected model/)
+  await checks.check('the refused message comes back with its error', async () => {
+    const sent = await sendRefusedImage(app, fixture.primeServer)
+    await assertRefused(app, sent, /^This turn attaches images, but the selected model/)
     await app.page.getByText(`${TEXT_MODEL} can’t read images`, { exact: true }).waitFor()
-    await app.page.getByText(/^Engine 2 didn’t send this message\./).waitFor()
+    await app.page.getByText(/^Engine 2 didn’t send your message\./).waitFor()
     await app.page.getByRole('button', { name: 'Change model', exact: true }).waitFor()
     await app.screenshot('engine2-image-refusal-turn')
   })
@@ -141,9 +155,10 @@ async function suiteBody(fixture, app, checks) {
     await row.waitFor({ state: 'detached' })
   })
 
-  await checks.check('a usable image model answers the image turn', async () => {
+  await checks.check('a usable image model answers the refused message sent again', async () => {
     await setImageModel(app, workspace, `${PRIME_PROVIDER}/${VISION_ID}`)
-    await pasteImage(app)
+    const images = app.page.locator('[data-composer] img')
+    assert.equal(await images.count(), 1, 'the refused image waits in the composer')
     assert.equal(
       await imageNotice(app, 'info'),
       `${TEXT_MODEL} can’t read images, so ${VISION_NAME} will answer this message.`
@@ -171,8 +186,8 @@ async function suiteBody(fixture, app, checks) {
       new RegExp(`its image model “${reference}” isn’t a signed-in model that can\\.`)
     )
     assert.match(notice, /Choose a model that reads images, or fix the image model\.$/)
-    const requests = await sendImage(app, fixture.primeServer)
-    await assertRefused(app, requests, /^imageModel ".+" could not be resolved/)
+    const sent = await sendRefusedImage(app, fixture.primeServer)
+    await assertRefused(app, sent, /^imageModel ".+" could not be resolved/)
     await app.page.getByText('The image model isn’t available', { exact: true }).waitFor()
     await app.screenshot('engine2-image-model-unusable')
   })

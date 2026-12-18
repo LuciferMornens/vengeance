@@ -15,6 +15,7 @@ import type {
   ExtensionErrorEvent,
   ExtensionUIDialogRequest,
   Model,
+  QueueRowIndices,
   RpcSessionState,
   RpcSlashCommand,
   SessionEntry,
@@ -231,7 +232,8 @@ export interface AgentState {
   entries: TranscriptEntry[]
   streaming: StreamingMessage | null
   tools: Record<string, ToolExecution>
-  queue: { steering: string[]; followUp: string[] }
+  /** The engine's queue; `internal` marks the rows Engine 2 queued itself, which are not the user's messages. */
+  queue: { steering: string[]; followUp: string[]; internal?: QueueRowIndices }
   session?: RpcSessionState
   model?: Model
   thinkingLevel?: ThinkingLevel

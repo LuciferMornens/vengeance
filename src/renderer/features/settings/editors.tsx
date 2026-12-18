@@ -7,7 +7,7 @@ import { platform } from '../../lib/ipc'
 import { Badge, Button, IconButton, SegmentedControl, Select } from '../../ui'
 import { ListEditor, NumberField } from './controls'
 import { modelKey, ModelLabel, ModelPicker, useCatalog } from './model-picker'
-import { SIGN_IN_EXPIRED, signInExpired } from './provider-status'
+import { credentialProblem } from './provider-status'
 import { activeCwd, useResolved, useSettings, type ResolvedSetting } from './store'
 
 /** Rich editors for structured settings (models, per-model maps, tool selection). */
@@ -59,9 +59,7 @@ export function DefaultModelEditor({ disabled }: { disabled: boolean }) {
       />
       {selected && !selected.available && (
         <Badge tone="warning">
-          {selectedProvider && signInExpired(selectedProvider)
-            ? SIGN_IN_EXPIRED.label
-            : 'Needs sign-in'}
+          {(selectedProvider && credentialProblem(selectedProvider)?.label) ?? 'Needs sign-in'}
         </Badge>
       )}
     </div>

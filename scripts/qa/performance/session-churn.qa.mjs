@@ -26,7 +26,6 @@ const OUTPUT_CHUNKS = 6
 const OUTPUT_CHUNK_CHARACTERS = 6000
 const OUTPUT_DELAY_MS = 120
 const ABORT_TOOL_SLEEP_MS = 60_000
-const ABORT_START_SETTLE_MS = 1000
 const PROCESS_TIMEOUT_MS = 15_000
 const UI_SWITCH_TIMEOUT_MS = 3000
 const BYTES_PER_MIB = 1024 * 1024
@@ -231,19 +230,15 @@ async function abortNativeTool(application, fixture, engine) {
     'native tool running before abort',
     PROCESS_TIMEOUT_MS
   )
-  if (engine === 'pi') {
-    await waitFor(
-      async () => {
-        const execution = (await application.agentState()).tools[toolId]
-        return JSON.stringify(execution?.partialResult ?? {}).includes(OUTPUT_MARKER)
-      },
-      'native output preview before abort',
-      PROCESS_TIMEOUT_MS
-    )
-  } else {
-    // Native Python delivers stdout with its final result instead of a live preview event.
-    await application.page.waitForTimeout(ABORT_START_SETTLE_MS)
-  }
+  // Both engines stream the call's output before it ends.
+  await waitFor(
+    async () => {
+      const execution = (await application.agentState()).tools[toolId]
+      return JSON.stringify(execution?.partialResult ?? {}).includes(OUTPUT_MARKER)
+    },
+    'native output preview before abort',
+    PROCESS_TIMEOUT_MS
+  )
   const before = (await application.agentState()).tools[toolId]
   const preview = JSON.stringify(before.partialResult ?? {})
   await application.page.getByRole('button', { name: 'Stop', exact: true }).click()
@@ -251,7 +246,9 @@ async function abortNativeTool(application, fixture, engine) {
   const execution = (await application.agentState()).tools[toolId]
   assert.ok(execution, 'aborted native tool stays in the transcript')
   assert.ok(!['running', 'pending', 'streaming'].includes(execution.status))
-  if (preview.includes(OUTPUT_MARKER)) {
+  // Engine 2's agent loop settles a stopped call as "Tool execution aborted", without the output its
+  // preview showed (upstream's own UI shows that result too); the Engine's result keeps the output.
+  if (engine === 'pi') {
     assert.ok(
       JSON.stringify([execution.result, execution.partialResult]).includes(OUTPUT_MARKER),
       'abort keeps captured output in its settled result or interrupted preview'

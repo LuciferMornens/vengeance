@@ -19,7 +19,14 @@ import { LoginDialog, useLoginFlow } from '../auth-flow'
 import { Callout, Group, Note, Row } from '../layout'
 import { useCatalog } from '../model-picker'
 import { CHATGPT_PROVIDER, CODEX_PROVIDER, providerName, signInPlan } from '../provider-name'
-import { hasCredential, providerUsable, SIGN_IN_EXPIRED, signInExpired } from '../provider-status'
+import {
+  credentialProblem,
+  hasCredential,
+  keyCommandFailed,
+  providerUsable,
+  SIGN_IN_EXPIRED,
+  signInExpired
+} from '../provider-status'
 import { useSettings } from '../store'
 
 /** Deterministic monogram tile for a provider (no third-party logos bundled). */
@@ -149,8 +156,10 @@ function ConnectedRow({
   detail?: ReactNode
 }) {
   const expired = signInExpired(p)
-  const credential = expired ? null : credentialLabel(p)
-  const expiredId = useId()
+  const commandFailed = keyCommandFailed(p)
+  const problem = credentialProblem(p)
+  const credential = problem ? null : credentialLabel(p)
+  const problemId = useId()
   return (
     <Row
       settingKey={`provider.${p.id}`}
@@ -158,10 +167,10 @@ function ConnectedRow({
       badges={
         <>
           {credential && <Badge>{credential}</Badge>}
-          {expired && (
+          {problem && (
             <Badge tone="warning">
               <CircleAlert className="mr-1 size-3" />
-              {SIGN_IN_EXPIRED.label}
+              {problem.label}
             </Badge>
           )}
           {badges}
@@ -171,12 +180,12 @@ function ConnectedRow({
       }
       description={
         <>
-          {expired && (
-            <span id={expiredId} className="ml-11 block text-pretty text-warning">
-              {SIGN_IN_EXPIRED.explanation}
+          {problem && (
+            <span id={problemId} className="ml-11 block text-pretty text-warning">
+              {problem.explanation}
             </span>
           )}
-          {(!expired || providerUsable(p)) && (
+          {(!problem || providerUsable(p)) && (
             <span className="ml-11 block">
               {p.availableCount} {p.availableCount === 1 ? 'model' : 'models'}
               {!expired && p.stored?.expiresAt && p.stored.type === 'oauth' && (
@@ -205,7 +214,7 @@ function ConnectedRow({
             size="sm"
             variant="secondary"
             leading={<ShieldCheck />}
-            aria-describedby={expiredId}
+            aria-describedby={problemId}
             onClick={() => onStart(p, 'oauth')}
           >
             {SIGN_IN_EXPIRED.action}
@@ -217,7 +226,12 @@ function ConnectedRow({
           </Button>
         )}
         {p.apiKey && p.stored?.type === 'api_key' && (
-          <Button size="sm" variant="ghost" onClick={() => onStart(p, 'api_key')}>
+          <Button
+            size="sm"
+            variant={commandFailed ? 'secondary' : 'ghost'}
+            aria-describedby={commandFailed ? problemId : undefined}
+            onClick={() => onStart(p, 'api_key')}
+          >
             Replace key
           </Button>
         )}
@@ -507,6 +521,10 @@ export function ProvidersSection() {
   }
 
   const chatgptConnected = chatgpt.some(hasCredential)
+  const toFix = [
+    connected.some(signInExpired) && 'sign-ins to renew',
+    connected.some(keyCommandFailed) && 'keys to fix'
+  ].filter(Boolean)
   return (
     <>
       {error && (
@@ -526,8 +544,8 @@ export function ProvidersSection() {
       <Group
         title="Connected"
         description={
-          connected.some(signInExpired)
-            ? 'Credentials the engine can use right now, and sign-ins to renew.'
+          toFix.length > 0
+            ? `Credentials the engine can use right now, and ${toFix.join(' and ')}.`
             : 'Credentials the engine can use right now.'
         }
         actions={

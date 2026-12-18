@@ -90,6 +90,55 @@ useAgents.subscribe((state, previous) => {
   useDrafts.setState({ drafts: next })
 })
 
+// ─── Messages a turn refuses before recording them ───────────────────────────────────────────
+
+interface Unadmitted {
+  draft: Pick<Draft, 'text' | 'images'>
+  /** The transcript length when it was sent. */
+  entries: number
+  /** The failure shown when it was sent, which is not this message's. */
+  shownError: unknown
+}
+
+const unadmitted = new Map<string, Unadmitted>()
+
+/**
+ * Keep a message sent to an idle session until its turn records it. Engine 2 records a message only once it admits
+ * it, so a turn it refuses first (images on a model that cannot read them) leaves no row, and the message returns to
+ * an empty composer with its images.
+ */
+export function awaitAdmission(agentId: string, draft: Pick<Draft, 'text' | 'images'>): void {
+  const agent = useAgents.getState().agents[agentId]
+  if (!agent) return
+  unadmitted.set(agentId, {
+    draft: { text: draft.text, images: draft.images },
+    entries: agent.entries.length,
+    shownError: agent.turnError
+  })
+}
+
+/** Forget a message whose send failed: the composer takes it back itself. */
+export function forgetAdmission(agentId: string): void {
+  unadmitted.delete(agentId)
+}
+
+useAgents.subscribe((state, previous) => {
+  for (const [agentId, sent] of unadmitted) {
+    const agent = state.agents[agentId]
+    const failure = agent?.turnError
+    const refused = !!failure && failure !== sent.shownError && failure.entries === sent.entries
+    const settled = agent?.phase === 'idle' && previous.agents[agentId]?.phase === 'running'
+    if (agent && !refused && !settled && agent.entries.length === sent.entries) continue
+    unadmitted.delete(agentId)
+    if (!refused) continue
+    useDrafts
+      .getState()
+      .patch(agentId, (draft) =>
+        draft.text || draft.images.length || draft.pending.length ? {} : sent.draft
+      )
+  }
+})
+
 // ─── Prompt history (persisted, shell-like Up/Down) ──────────────────────────────────────────
 
 const HISTORY_LIMIT = 200

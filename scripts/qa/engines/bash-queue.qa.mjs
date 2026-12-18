@@ -20,6 +20,10 @@ const QUEUE_PROMPT = 'Hold this turn for the queue mutation check'
 const PLAIN_MESSAGE = 'Remove this plain follow-up'
 const FIRST_INJECTED = 'Keep the first native delivery metadata'
 const SECOND_INJECTED = 'Remove this labeled native delivery'
+const INBOX_PROMPT = 'Hold this turn for the agent inbox check'
+const INBOX_FOLLOW_UP = 'Restore this follow-up beside the inbox notice'
+const INBOX_DELIVERY = 'Wait in the agent inbox'
+const ONE_ENGINE_NOTICE = '1 engine notice'
 const REMOVE_QUEUED = 'Remove queued message'
 const SETTLED_FRAMES = 4
 const CLICK_EFFECT_MS = 2_500
@@ -61,6 +65,17 @@ let failure
 const checks = softSteps(step, { app: () => application, name: SUITE_NAME })
 
 try {
+  // Engine 2 files other sessions' messages in its agent inbox by default. The queue checks deliver
+  // them as rows of their own, Engine 2's route with the inbox off; the last check turns it back on.
+  const primeSettingsPath = join(fixture.primeDirectory, 'settings.json')
+  const writePrimeSettings = async (change) => {
+    const settings = JSON.parse(await readFile(primeSettingsPath, 'utf8'))
+    change(settings)
+    await writeFile(primeSettingsPath, JSON.stringify(settings, null, 2))
+  }
+  await writePrimeSettings((settings) => {
+    settings.agentInbox = { enabled: false }
+  })
   application = await launchApp({
     ...packagedLaunchOptions(fixture.environment),
     agentDir: fixture.piDirectory.dir,
@@ -163,6 +178,13 @@ try {
     'explicit native reopen projects included shell history and excludes !!',
     async () => {
       // Native reopen is explicit here; interactive shell runs keep their runtime.
+      // Engine 2 lets a starting kernel finish before it replaces the session, and the first start in
+      // this suite's new kernel environment installs it: past half a minute, the switch times out.
+      await until(
+        async () =>
+          (await application.invoke('engine:bridge', agentId, { op: 'mcp' }, undefined))?.live,
+        'the session kernel is running'
+      )
       const state = await application.rpc({ type: 'get_state' }, agentId)
       await application.rpc({ type: 'switch_session', sessionPath: state.sessionFile }, agentId)
       fixture.primeServer.queue(turn.text('Native shell history reload checked.'))
@@ -379,6 +401,66 @@ try {
       assert.deepEqual((await native('get_queue')).followUp, [remaining.followUp[0]])
       await application.screenshot(`${SUITE_NAME}-native-queue`)
       await application.rpc({ type: 'clear_queue' }, agentId)
+      await application.rpc({ type: 'abort' }, agentId)
+      await application.waitForSettle()
+    }
+  )
+
+  await checks.check(
+    'the agent inbox takes a delivery as an engine notice, and Edit queue leaves it queued',
+    async () => {
+      // Engine 2 reads the switch at each delivery, so the open session takes the inbox route now.
+      await writePrimeSettings((settings) => {
+        delete settings.agentInbox
+      })
+      fixture.primeServer.queue(turn.hang({ text: 'Holding the agent inbox probe.' }))
+      await application.send(INBOX_PROMPT)
+      await application.rpc({ type: 'follow_up', message: INBOX_FOLLOW_UP }, agentId)
+      const state = await native('get_state')
+      await native('send_message', {
+        targetActiveSessionId: state.activeSessionId,
+        message: INBOX_DELIVERY,
+        deliveryMode: 'follow_up'
+      })
+      const { queue } = await until(async () => {
+        const agent = await application.agentState(agentId)
+        return agent.queue.followUp.length === 2 && agent.queue.internal?.followUp.length === 1
+          ? agent
+          : undefined
+      }, 'the follow-up beside one inbox notice')
+      assert.deepEqual(
+        queue.followUp.filter((_, index) => !queue.internal.followUp.includes(index)),
+        [INBOX_FOLLOW_UP]
+      )
+      const page = application.page
+      await page.getByText(ONE_ENGINE_NOTICE, { exact: true }).waitFor()
+      await until(
+        async () => (await page.getByRole('button', { name: REMOVE_QUEUED }).count()) === 1,
+        'one chip, for the follow-up'
+      )
+      assert.equal(await page.getByText(INBOX_DELIVERY).count(), 0, 'the message waits unread')
+      await application.screenshot(`${SUITE_NAME}-inbox-notice`)
+      await composer.press('Alt+ArrowUp')
+      await until(
+        async () => (await composer.inputValue()) === INBOX_FOLLOW_UP,
+        'the follow-up back in the editor'
+      )
+      const left = await native('get_queue')
+      assert.equal(left.followUp.length, 1, 'the inbox notice stays queued')
+      assert.notEqual(left.followUp[0], INBOX_FOLLOW_UP)
+      await page.getByText(ONE_ENGINE_NOTICE, { exact: true }).waitFor()
+      await until(
+        async () => (await page.getByRole('button', { name: REMOVE_QUEUED }).count()) === 0,
+        'the restored follow-up chip faded out'
+      )
+      // The prompt ran at once, so Engine 2 shows no active action for its turn.
+      assert.equal(
+        (await application.agentState(agentId)).phase,
+        'running',
+        'the run goes on with only the notice queued'
+      )
+      await application.screenshot(`${SUITE_NAME}-inbox-restored`)
+      await composer.fill('')
       await application.rpc({ type: 'abort' }, agentId)
       await application.waitForSettle()
     }

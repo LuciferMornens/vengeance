@@ -88,8 +88,7 @@ function productionEnv({ userData, agentDir, home, temp, prime }) {
     TMP: temp,
     TMPDIR: temp,
     PI_OFFLINE: '1',
-    PI_SKIP_VERSION_CHECK: '1',
-    PI_TELEMETRY: '0'
+    PI_SKIP_VERSION_CHECK: '1'
   }
 }
 

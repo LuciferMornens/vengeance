@@ -1,8 +1,8 @@
 diff --git a/packages/coding-agent/docs/mcp.md b/packages/coding-agent/docs/mcp.md
-index 5c6aa7d..9f56635 100644
+index b5eec8e..aabacef 100644
 --- a/packages/coding-agent/docs/mcp.md
 +++ b/packages/coding-agent/docs/mcp.md
-@@ -263,6 +263,47 @@ Extensions can add servers for the current session with `pi.registerMcpServer(na
+@@ -290,6 +290,47 @@ Extensions can add servers for the current session with `pi.registerMcpServer(na
  
  Changes to enabled state or exposure apply only to the current session. A file-configured server with the same name takes precedence, and `/mcp` lists the overridden registration. `pi mcp` shell commands do not load extensions and only see file-configured servers.
  
@@ -51,7 +51,7 @@ index 5c6aa7d..9f56635 100644
  
  An installed extension that registers `/mcp`, such as `pi-mcp-adapter`, replaces the built-in MCP support for sessions. Pi then does not read `mcp.json` or connect its servers in a session, and `/mcp` belongs to the extension. Remove the extension to restore the built-in behavior. To disable built-in MCP support without a replacement, disable `mcp` under Built-in in `pi config`, or set `"extensions": ["-builtin:mcp"]` in [settings](settings.md#resources). `--no-mcp` disables it for one run.
 diff --git a/packages/coding-agent/src/extensions/mcp/config.ts b/packages/coding-agent/src/extensions/mcp/config.ts
-index 8e8553c..183021b 100644
+index 519efce..132f0c3 100644
 --- a/packages/coding-agent/src/extensions/mcp/config.ts
 +++ b/packages/coding-agent/src/extensions/mcp/config.ts
 @@ -68,6 +68,13 @@ export interface LoadedMcpConfig {
@@ -65,14 +65,14 @@ index 8e8553c..183021b 100644
 +	return !Object.keys(config.headers ?? {}).some((header) => header.toLowerCase() === "authorization");
 +}
 +
- const OVERRIDE_KEYS = ["enabled", "exposure", "toolExposure"];
+ /** The fields a project entry without `command`, `url`, or `type` may override. */
+ export const OVERRIDE_KEYS = ["enabled", "exposure", "toolExposure"];
  
- function isRecord(value: unknown): value is Record<string, unknown> {
 diff --git a/packages/coding-agent/src/extensions/mcp/index.ts b/packages/coding-agent/src/extensions/mcp/index.ts
-index 1a2db56..6c84d11 100644
+index 4deb7f0..0381dd0 100644
 --- a/packages/coding-agent/src/extensions/mcp/index.ts
 +++ b/packages/coding-agent/src/extensions/mcp/index.ts
-@@ -24,6 +24,11 @@
+@@ -26,6 +26,11 @@
   * reported once. `/mcp` opens a manager to sign in, reconnect, enable or disable servers, and change
   * their exposure; the last two are saved to the `mcp.json` that defines the server, or apply to the
   * current session for registered servers.
@@ -84,7 +84,7 @@ index 1a2db56..6c84d11 100644
   */
  
  import { join, resolve } from "node:path";
-@@ -45,6 +50,7 @@ import { CODEMODE_TOOL_NAME } from "../codemode/tool.ts";
+@@ -54,6 +59,7 @@ import { CODEMODE_TOOL_NAME } from "../codemode/tool.ts";
  import { TOOL_SEARCH_TOOL_NAME } from "../tool-search/tool.ts";
  import {
  	getMcpToolExposure,
@@ -92,7 +92,7 @@ index 1a2db56..6c84d11 100644
  	type LoadedMcpConfig,
  	loadMcpConfig,
  	type McpExposure,
-@@ -91,6 +97,90 @@ export interface McpExtensionOptions {
+@@ -100,6 +106,90 @@ export interface McpExtensionOptions {
  	startupWaitMs?: number;
  }
  
@@ -183,7 +183,7 @@ index 1a2db56..6c84d11 100644
  const DEFAULT_STARTUP_WAIT_MS = 10_000;
  
  const RESOURCE_TOOL_NAMES: ReadonlySet<string> = new Set([
-@@ -105,7 +195,7 @@ interface McpServer {
+@@ -114,7 +204,7 @@ interface McpServer {
  	connection?: McpServerConnection;
  	/** For servers extensions registered: the config as registered, to detect re-registrations. */
  	registeredConfig?: string;
@@ -192,7 +192,7 @@ index 1a2db56..6c84d11 100644
  	message?: string;
  	/** Identifies the current connection attempt; disabling or replacing it invalidates earlier work. */
  	attempt?: symbol;
-@@ -252,6 +342,19 @@ function describeState(server: McpServer, withError = true): string {
+@@ -287,6 +377,19 @@ function describeState(server: McpServer, withError = true): string {
  	}
  }
  
@@ -212,7 +212,7 @@ index 1a2db56..6c84d11 100644
  /** Servers that need the user first. */
  function attentionRank(server: McpServer): number {
  	if (!isEnabled(server)) return 5;
-@@ -296,6 +399,8 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
+@@ -331,6 +434,8 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
  		const startupWaitMs = options.startupWaitMs ?? DEFAULT_STARTUP_WAIT_MS;
  		/** Working directory of the session, for stdio servers. */
  		let sessionCwd = process.cwd();
@@ -221,7 +221,7 @@ index 1a2db56..6c84d11 100644
  		let credentials = options.credentials;
  		/** The session's model registry, which resolves `auth.provider` tokens. */
  		let modelRegistry: ModelRegistry | undefined;
-@@ -329,8 +434,20 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
+@@ -364,8 +469,20 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
  			return work;
  		};
  		const listeners = new Set<() => void>();
@@ -242,7 +242,7 @@ index 1a2db56..6c84d11 100644
  		};
  		const subscribe = (listener: () => void) => {
  			listeners.add(listener);
-@@ -673,6 +790,13 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
+@@ -747,6 +864,13 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
  			return undefined;
  		};
  
@@ -256,7 +256,7 @@ index 1a2db56..6c84d11 100644
  		/** Sign in, then reconnect. Returns an error message on failure. `cancel` or the session's end stops the sign-in. */
  		const signIn = async (
  			server: McpServer,
-@@ -828,8 +952,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
+@@ -908,8 +1032,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
  						: entry.scope
  							? `saved to the ${entry.scope} mcp.json`
  							: "saved to mcp.json";
@@ -266,7 +266,7 @@ index 1a2db56..6c84d11 100644
  			const inProjectSaved = "saved to the project mcp.json";
  			const items: SelectItem[] = [];
  			if (!isEnabled(server)) {
-@@ -862,13 +985,10 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
+@@ -942,13 +1065,10 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
  				...(entry.override ? [`project override: ${entry.override}`] : []),
  				`State: ${describeState(server, false)}`,
  			];
@@ -281,7 +281,7 @@ index 1a2db56..6c84d11 100644
  				items,
  				selected: items[0]?.value,
  				confirmLabel: "select",
-@@ -942,22 +1062,27 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
+@@ -1022,22 +1142,27 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
  			);
  		};
  
@@ -313,7 +313,7 @@ index 1a2db56..6c84d11 100644
  		};
  
  		const runAction = async (ui: McpUi, ctx: ExtensionContext, server: McpServer, action: string) => {
-@@ -969,7 +1094,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
+@@ -1049,7 +1174,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
  					break;
  				case "reconnect":
  					// Connection state and error already report failures, including required sign-ins.
@@ -322,7 +322,7 @@ index 1a2db56..6c84d11 100644
  						await reconnect(server);
  						return undefined;
  					});
-@@ -988,7 +1113,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
+@@ -1068,7 +1193,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
  				case "enable-project":
  				case "disable-project": {
  					const enable = action.startsWith("enable");
@@ -331,7 +331,7 @@ index 1a2db56..6c84d11 100644
  					break;
  				}
  			}
-@@ -1112,6 +1237,103 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
+@@ -1192,6 +1317,103 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
  			ctx.ui.notify(`Signed in to MCP server "${name}" (${server.connection?.tools.length ?? 0} tools).`, "info");
  		};
  
@@ -435,7 +435,7 @@ index 1a2db56..6c84d11 100644
  		pi.on("session_start", (_event, ctx) => {
  			const loaded = (options.loadConfig ?? defaultLoadConfig)(ctx);
  			configErrors = loaded.errors;
-@@ -1120,6 +1342,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
+@@ -1200,6 +1422,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
  			warnedUnreachable = false;
  			waitedForStartup = false;
  			sessionCwd = ctx.cwd;
@@ -443,7 +443,7 @@ index 1a2db56..6c84d11 100644
  			modelRegistry = ctx.modelRegistry;
  			session = new AbortController();
  			const { signal } = session;
-@@ -1252,9 +1475,13 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
+@@ -1349,9 +1572,13 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
  
  		pi.on("session_shutdown", async () => {
  			session.abort();
@@ -458,10 +458,10 @@ index 1a2db56..6c84d11 100644
  		});
  
 diff --git a/packages/coding-agent/src/extensions/mcp/runtime.ts b/packages/coding-agent/src/extensions/mcp/runtime.ts
-index 2e998f8..ef1faaf 100644
+index 60448e6..316a99b 100644
 --- a/packages/coding-agent/src/extensions/mcp/runtime.ts
 +++ b/packages/coding-agent/src/extensions/mcp/runtime.ts
-@@ -37,7 +37,7 @@ import {
+@@ -41,7 +41,7 @@ import {
  import { VERSION } from "../../config.ts";
  import { resolveConfigValueOrThrow, resolveHeadersOrThrow } from "../../core/resolve-config-value.ts";
  import { sliceTail } from "../../core/tools/truncate.ts";
@@ -470,7 +470,7 @@ index 2e998f8..ef1faaf 100644
  import type { McpServerLog } from "./log.ts";
  import { createMcpAuthProvider, type McpOAuthCredentialStore } from "./oauth.ts";
  import type { McpResourceServer } from "./resources.ts";
-@@ -81,13 +81,6 @@ function signInRequiredMessage(entry: McpServerEntry): string {
+@@ -96,13 +96,6 @@ function signInRequiredMessage(entry: McpServerEntry): string {
  	return `MCP server "${entry.name}" requires sign-in. Run ${provider ? `/login ${provider}` : "/mcp"} to sign in.`;
  }
  
@@ -484,7 +484,7 @@ index 2e998f8..ef1faaf 100644
  /** `~` and `~/…` (also `~\…` on Windows) name the home directory, like in a shell. */
  function expandHome(value: string): string {
  	if (value === "~") return homedir();
-@@ -215,7 +208,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
+@@ -230,7 +223,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
  
  	/** Server URL when the server authenticates with OAuth. */
  	get oauthUrl(): string | undefined {

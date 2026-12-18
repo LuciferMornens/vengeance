@@ -25,7 +25,7 @@ use serde_json::{json, Value};
 use tokio::sync::{mpsc, oneshot, Notify};
 
 const PROTOCOL_VERSION: u32 = 1;
-const UPSTREAM_REVISION: &str = "ea9d9602ec0938d9e454e8963107cd85af1565c6";
+const UPSTREAM_REVISION: &str = "821925f705ce9f20ac8a9d5a0ff1ec834d89d01c";
 const MAX_INPUT_BYTES: usize = 64 * 1024;
 const INPUT_QUEUE_CAPACITY: usize = 8;
 const PROVIDERS: [&str; 6] = [

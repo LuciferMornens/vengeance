@@ -76,8 +76,7 @@ try {
     env: {
       ...fixture.environment,
       VENGEANCE_PRIME_EXECUTABLE: undefined,
-      PI_OFFLINE: undefined,
-      PRIME_AGENT_OFFLINE: undefined
+      PI_OFFLINE: undefined
     }
   })
   await application.invoke('app:set-state', { features: { updates: { mode: 'off' } } })

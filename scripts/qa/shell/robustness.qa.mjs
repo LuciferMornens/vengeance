@@ -154,17 +154,26 @@ try {
         turn.toolCalls([{ id: 'toolu_sleep', name: 'bash', args: { command: 'sleep 120' } }]),
         turn.text('never reached')
       )
+      const sent = Date.now()
       await send(run, 'run a long command')
-      await waitUntil(
+      // On Windows the Engine gives Git Bash the command in its environment, and Git Bash forks
+      // to run it: the command's process can stand outside the app's tree, so it is found by name
+      // and, outside the tree, by its start.
+      const command = await waitUntil(
         async () => {
           const table = await processTable()
-          return descendants(table, run.pid).some(
-            (p) => /sleep/i.test(p.name) || /sleep 120/.test(p.commandLine)
+          const ours = new Set(descendants(table, run.pid).map((p) => p.pid))
+          return table.find(
+            (p) =>
+              /^sleep(\.exe)?$/i.test(p.name) &&
+              /\b120\b/.test(p.commandLine) &&
+              (ours.has(p.pid) || p.createdMs >= sent)
           )
         },
         { timeoutMs: 30_000, label: 'sleep 120 running' }
       )
       const tree = descendants(await processTable(), run.pid)
+      if (!tree.some((p) => p.pid === command.pid)) tree.push(command)
       const engines = tree.filter(
         (p) => /node(\.exe)?$/i.test(p.name) || /pi-coding-agent/.test(p.commandLine)
       )

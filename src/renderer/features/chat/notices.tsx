@@ -7,6 +7,7 @@ import {
   Cpu,
   GitBranch,
   ImageIcon,
+  Inbox,
   Layers,
   Puzzle,
   RefreshCw,
@@ -38,6 +39,7 @@ import { supportsAgentCommand } from '../composer/operations'
 import { SIGN_IN_EXPIRED } from '../settings/provider-status'
 import { Console, ExitBadge, PromptIcon } from '../tools'
 import { useCatalogProviders } from './catalog-providers'
+import { inboxNoticeText } from './inbox-notice'
 import { EarlierHistoryContext } from './earlier-history'
 import { openSignIn } from './failure-toast'
 import {
@@ -211,6 +213,28 @@ export const CustomMessageCard = memo(function CustomMessageCard({
           />
         ))}
       </div>
+    </div>
+  )
+})
+
+/** An Engine 2 inbox notice: a quiet line the user can open, so machine notices never read as their own input. */
+export const InboxNoticeNote = memo(function InboxNoticeNote({
+  message
+}: {
+  message: CustomMessage
+}) {
+  const [open, setOpen] = useState(false)
+  const { summary, body } = inboxNoticeText(customText(message))
+  return (
+    <div>
+      <Divider icon={<Inbox />} onClick={() => setOpen((v) => !v)} open={open}>
+        Agent inbox · {summary}
+      </Divider>
+      <Collapse open={open}>
+        <div className="px-3.5 py-2">
+          <Markdown text={body} size="compact" />
+        </div>
+      </Collapse>
     </div>
   )
 })
@@ -524,8 +548,9 @@ export function RetryFailedCard({ message }: { message: string }) {
 }
 
 /**
- * A turn the engine ended before any response, below the message it ended: Engine 2 refuses an image turn
- * its model cannot read, with the remedies named in the app's terms instead of its CLI's.
+ * A turn the engine ended before any response, at the end of the transcript: Engine 2 refuses an image turn
+ * its model cannot read before recording the message, which returns to the composer. The remedies are named in
+ * the app's terms instead of its CLI's.
  */
 export function TurnFailedCard({ agentId, message }: { agentId: string; message: string }) {
   const model = useAgents((s) => s.agents[agentId]?.model)
@@ -550,8 +575,8 @@ export function TurnFailedCard({ agentId, message }: { agentId: string; message:
       }
       detail={
         refusal.kind === 'required'
-          ? 'Engine 2 didn’t send this message. Choose a model that reads images, or set an image model to answer messages with images, then send it again.'
-          : `Engine 2 didn’t send this message: its image model “${refusal.reference}” isn’t a signed-in model that reads images. Fix the image model or choose a model that reads images, then send it again.`
+          ? 'Engine 2 didn’t send your message. Choose a model that reads images, or set an image model to answer messages with images, then send it again.'
+          : `Engine 2 didn’t send your message: its image model “${refusal.reference}” isn’t a signed-in model that reads images. Fix the image model or choose a model that reads images, then send it again.`
       }
       meta={refusal.kind === 'required' ? refusal.model : undefined}
       raw={message}

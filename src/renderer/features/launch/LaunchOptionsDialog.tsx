@@ -26,7 +26,6 @@ import { effectiveLaunchArgs, normalizeLaunchOptions } from './options'
 import { EngineCommand, LaunchDialogFrame } from './parts'
 import {
   PrimeAutonomousSection,
-  PrimeModelsSection,
   PrimePromptSection,
   PrimeResourcesSection
 } from './prime-sections'
@@ -147,14 +146,6 @@ const PRIME_SECTIONS: SectionDef[] = [
     component: PrimePromptSection,
     count: (options) =>
       countEnabled(!!options.prime?.systemPrompt) + countValues(options.prime?.appendSystemPrompt)
-  },
-  {
-    id: 'models',
-    label: 'Models',
-    description: 'Model scope for startup and cycling.',
-    icon: Gauge,
-    component: PrimeModelsSection,
-    count: (options) => countValues(options.prime?.models)
   },
   {
     id: 'autonomous',

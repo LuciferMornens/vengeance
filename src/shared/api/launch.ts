@@ -25,7 +25,6 @@ export interface PrimeLaunchOptions {
   appendSystemPrompt?: string[]
   skills?: string[]
   promptTemplates?: string[]
-  models?: string[]
   autonomous?: PrimeAutonomousConfig
 }
 

@@ -72,28 +72,27 @@ export function invokePrimeSettings<Channel extends SettingsChannel>(
   >
 }
 
-async function changedProject(request: EngineSettingsRequest): Promise<string | null> {
+/**
+ * The one project a request changes, and whether Engine 2 loads what changed there. MCP servers and
+ * packages load from the global settings only, so writing either to a project is refused, and
+ * removing a project's entry restarts nothing.
+ */
+function changedProject(
+  request: EngineSettingsRequest
+): { cwd: string; trusted: boolean } | undefined {
+  const project = (cwd: string | null, trusted = true) => (cwd ? { cwd, trusted } : undefined)
   switch (request.channel) {
     case 'settings:set':
     case 'settings:write-raw':
-    case 'settings:mcp-save':
-      return request.args[0].scope === 'project' ? request.args[0].cwd : null
-    case 'settings:package-enable':
-      return request.args[1].scope === 'project' ? request.args[0] : null
+      return request.args[0].scope === 'project' ? project(request.args[0].cwd) : undefined
     case 'settings:resource-toggle':
-      return request.args[0].item.scope === 'project' ? request.args[0].cwd : null
+      return request.args[0].item.scope === 'project' ? project(request.args[0].cwd) : undefined
     case 'settings:mcp-remove':
-      return request.args[2] ? request.args[0] : null
-    case 'settings:mcp-update': {
-      const [cwd, name, patch] = request.args
-      if (patch.projectOverride) return cwd
-      const server = (await primeMcpOverview(cwd)).servers.find((entry) => entry.name === name)
-      return server?.scope === 'project' ? cwd : null
-    }
+      return request.args[2] ? project(request.args[0], false) : undefined
     case 'settings:instruction-file-write':
-      return request.args[1].scope === 'project' ? request.args[0] : null
+      return request.args[1].scope === 'project' ? project(request.args[0]) : undefined
     default:
-      return null
+      return undefined
   }
 }
 
@@ -107,12 +106,12 @@ async function dispatchPrimeSettings(
     area: SettingsChangeArea,
     operation: () => Promise<Result>
   ): Promise<Result> => {
-    const cwd = await changedProject(request)
+    const project = changedProject(request)
     const result = await operation()
     context.broadcast?.('settings:changed', {
       area,
       ...(request.channel === 'settings:instruction-file-write' ? { apply: 'new-sessions' } : {}),
-      ...(cwd ? { project: { cwd, trusted: true } } : {})
+      ...(project ? { project } : {})
     })
     return result
   }

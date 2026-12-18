@@ -1,8 +1,8 @@
 diff --git a/crates/pa-ai/src/env_api_keys.rs b/crates/pa-ai/src/env_api_keys.rs
-index 1b44142..d459a11 100644
+index d8aa972fc..47f442f54 100644
 --- a/crates/pa-ai/src/env_api_keys.rs
 +++ b/crates/pa-ai/src/env_api_keys.rs
-@@ -22,6 +22,7 @@ pub fn get_api_key_env_vars(provider: &str) -> Option<Vec<&'static str>> {
+@@ -23,6 +23,7 @@ pub fn get_api_key_env_vars(provider: &str) -> Option<Vec<&'static str>> {
                  "audn" => "AUDN_API_KEY",
                  "openrouter" => "OPENROUTER_API_KEY",
                  "orcarouter" => "ORCAROUTER_API_KEY",
@@ -11,10 +11,10 @@ index 1b44142..d459a11 100644
                  "zai" => "ZAI_API_KEY",
                  "mistral" => "MISTRAL_API_KEY",
 diff --git a/crates/pa-ai/src/models_generated.rs b/crates/pa-ai/src/models_generated.rs
-index bd9a816..0419933 100644
+index 7f9690314..72e477693 100644
 --- a/crates/pa-ai/src/models_generated.rs
 +++ b/crates/pa-ai/src/models_generated.rs
-@@ -4350,6 +4350,181 @@ compat: Some(RawCompat {
+@@ -4446,6 +4446,181 @@ compat: Some(RawCompat {
              supports_strict_mode: Some(false),
          }),
      },
@@ -196,39 +196,7 @@ index bd9a816..0419933 100644
      RawModel {
          provider: "vercel-ai-gateway",
          id: "alibaba/qwen-3-14b",
-@@ -4584,16 +4759,16 @@ mod tests {
-         let providers = get_providers();
-         assert_eq!(
-             providers.len(),
--            34,
--            "the TS fallback providers + Audn + OrcaRouter"
-+            35,
-+            "the TS fallback providers + Audn + OrcaRouter + SilkCompute"
-         );
-         let total: usize = providers
-             .iter()
-             .map(|provider| get_models(provider).len())
-             .sum();
-         assert_eq!(
--            total, 155,
--            "the TS fallback models + Audn's + OrcaRouter's + Claude Fable 5.2"
-+            total, 160,
-+            "the TS fallback models + Audn's + OrcaRouter's + SilkCompute's + Claude Fable 5.2"
-         );
-         assert_eq!(
-             get_models("prime-inference").len(),
-@@ -4617,8 +4792,8 @@ mod tests {
-         }
-         assert_eq!(
-             tuples.len(),
--            45,
--            "42 public transport tuples + Audn + OrcaRouter + Prime Inference"
-+            46,
-+            "42 public transport tuples + Audn + OrcaRouter + SilkCompute + Prime Inference"
-         );
-     }
- 
-@@ -4691,6 +4866,83 @@ mod tests {
+@@ -4729,6 +4904,83 @@ mod tests {
          assert_eq!(compat.max_tokens_field, Some(MaxTokensField::MaxTokens));
      }
  
@@ -313,10 +281,10 @@ index bd9a816..0419933 100644
      /// reasoning controls — the live catalog's `supported_parameters` rebuild them at runtime — and
      /// it never carries the zai thinking format (TS #2459: Prime Inference rejects
 diff --git a/crates/pa-cli/src/provider_login.rs b/crates/pa-cli/src/provider_login.rs
-index 39479ee..5970f31 100644
+index 2d5085ebe..5bbb844be 100644
 --- a/crates/pa-cli/src/provider_login.rs
 +++ b/crates/pa-cli/src/provider_login.rs
-@@ -51,6 +51,7 @@ const BUILT_IN_PROVIDER_DISPLAY_NAMES: &[(&str, &str)] = &[
+@@ -49,6 +49,7 @@ const BUILT_IN_PROVIDER_DISPLAY_NAMES: &[(&str, &str)] = &[
      ("orcarouter", "OrcaRouter"),
      ("prime-agent-traces", "Prime Agent Traces"),
      ("prime-inference", "Prime Inference"),
@@ -325,11 +293,11 @@ index 39479ee..5970f31 100644
      ("xai", "xAI (Grok)"),
      ("zai", "ZAI"),
 diff --git a/crates/pa-core/src/models/resolver.rs b/crates/pa-core/src/models/resolver.rs
-index b0b8e2e..d311b91 100644
+index fd794daa0..00c79f56b 100644
 --- a/crates/pa-core/src/models/resolver.rs
 +++ b/crates/pa-core/src/models/resolver.rs
-@@ -19,6 +19,7 @@ pub fn default_model_per_provider(provider: &str) -> Option<&'static str> {
-         "google" | "google-vertex" => "gemini-3.1-pro-preview",
+@@ -20,6 +20,7 @@ pub fn default_model_per_provider(provider: &str) -> Option<&'static str> {
+         "google-vertex" => "gemini-3.1-pro-preview",
          "openrouter" => "moonshotai/kimi-k2.6",
          "orcarouter" => "orca/orcacyber-k3.1-pro",
 +        "silkcompute" => "kimi-k3.1-pro-uncensored",
@@ -337,10 +305,10 @@ index b0b8e2e..d311b91 100644
          "xai" => "grok-4.20-0309-reasoning",
          "groq" => "openai/gpt-oss-120b",
 diff --git a/crates/pa-models/src/chain.rs b/crates/pa-models/src/chain.rs
-index 8a51ea4..b4bb8df 100644
+index 42b01a521..3aaeed8d9 100644
 --- a/crates/pa-models/src/chain.rs
 +++ b/crates/pa-models/src/chain.rs
-@@ -355,20 +355,22 @@ mod tests {
+@@ -535,20 +535,22 @@ mod tests {
          let models = catalog.resolve(None);
          assert_eq!(
              models.len(),
@@ -366,7 +334,7 @@ index 8a51ea4..b4bb8df 100644
                      || (model.provider == "anthropic" && model.id == "claude-fable-5-2")
              })
              .count()
-@@ -381,7 +383,7 @@ mod tests {
+@@ -561,7 +563,7 @@ mod tests {
              ModelCatalog::with_bundled_dir(Some(empty.path().into()), Some(empty.path().into()));
          assert_eq!(
              compiled_only_entries(&compiled.resolve(None)),
@@ -375,7 +343,7 @@ index 8a51ea4..b4bb8df 100644
              "compiled"
          );
  
-@@ -393,7 +395,7 @@ mod tests {
+@@ -573,7 +575,7 @@ mod tests {
          .unwrap();
          let bundled =
              ModelCatalog::with_bundled_dir(Some(dir.path().into()), Some(dir.path().into()));
@@ -384,7 +352,7 @@ index 8a51ea4..b4bb8df 100644
  
          // This layer already lists Claude Fable 5.2, so its own entry stays and no second one joins.
          let snapshot = json!({
-@@ -413,7 +415,7 @@ mod tests {
+@@ -593,7 +595,7 @@ mod tests {
              ModelCatalog::with_bundled_dir(Some(dir.path().into()), Some(dir.path().into()));
          let models = cached.resolve(None);
          assert!(models.iter().any(|m| m.id == "cached-a"), "cache wins");
@@ -394,7 +362,7 @@ index 8a51ea4..b4bb8df 100644
              .iter()
              .find(|m| m.provider == "anthropic" && m.id == "claude-fable-5-2")
 diff --git a/crates/pa-models/src/transports.rs b/crates/pa-models/src/transports.rs
-index 213e7e0..3008603 100644
+index 213e7e07c..3008603a1 100644
 --- a/crates/pa-models/src/transports.rs
 +++ b/crates/pa-models/src/transports.rs
 @@ -50,7 +50,7 @@ pub fn compiled_transport_tuples() -> Vec<(&'static str, &'static str, &'static
@@ -407,7 +375,7 @@ index 213e7e0..3008603 100644
  /// Compiled `(provider, id)` models newer than every catalog layer, joined the same way until a
  /// layer lists them, whose own entry then wins.
 diff --git a/crates/pa-types/src/ai/mod.rs b/crates/pa-types/src/ai/mod.rs
-index 01885aa..5e6daf8 100644
+index 77e5e8d4d..4384dc711 100644
 --- a/crates/pa-types/src/ai/mod.rs
 +++ b/crates/pa-types/src/ai/mod.rs
 @@ -63,6 +63,7 @@ pub enum KnownProvider {

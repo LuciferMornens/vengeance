@@ -280,7 +280,7 @@ launchApp({ mode?, agentDir?, exe?, outDir?, env?, allowErrors?, size? }): Promi
   //      VENGEANCE_MOCK and inherited PI_* / AI_AGENT removed; fake mode also removes PRIME_*.
   //      Fake mode adds temp HOME, PI_CODING_AGENT_DIR, PRIME_AGENT_CODING_AGENT_DIR,
   //      PRIME_AGENT_SESSION_DIR, PRIME_AGENT_CODING_AGENT_SESSION_DIR, PRIME_AGENT_KERNEL_VENV,
-  //      PI_OFFLINE=1, PI_SKIP_VERSION_CHECK=1, PI_TELEMETRY=0.
+  //      PI_OFFLINE=1, PI_SKIP_VERSION_CHECK=1.
   //      `env: { NAME: undefined }` deletes a variable.
 
 QaApp {
