@@ -1,4 +1,4 @@
-// SilkCompute on both engines: native API-key login, the five abliterated catalog models, the documented
+// SilkCompute on both engines: native API-key login, the abliterated catalog models, the documented
 // reasoning ladder with Off, tools, images on the vision models, text-only GLM-5.3, cache accounting and
 // the request shape the API accepts. Local fake providers by default, with the built-in entries kept
 // authoritative by a URL-only override.
@@ -34,7 +34,7 @@ const FAKE_TURN_TIMEOUT_MS = 60_000
 const ENGINE_READY_TIMEOUT_MS = 60_000
 const CONTEXT_WINDOW = 1_048_576
 const VISION = ['text', 'image']
-/** GET /v1/models limits and silkcompute.com/models prices; writes cost the input price. */
+/** GET /v1/models limits and silkcompute.com/models prices; writes cost the input price. `engine`: the only one with it. */
 const MODELS = [
   {
     id: 'kimi-k3.1-pro-uncensored',
@@ -42,6 +42,14 @@ const MODELS = [
     input: VISION,
     maxTokens: 131_072,
     cost: { input: 5, output: 15, cacheRead: 0.5, cacheWrite: 5 }
+  },
+  {
+    id: 'deepseek-v4.1-flash-1214-uncensored',
+    name: 'DeepSeek V4.1 Flash 1214 Uncensored',
+    engine: 'pi',
+    input: VISION,
+    maxTokens: 131_072,
+    cost: { input: 0.24, output: 0.9, cacheRead: 0.038, cacheWrite: 0.24 }
   },
   {
     id: 'deepseek-v4.1-flash-1017-uncensored',
@@ -73,6 +81,7 @@ const MODELS = [
   }
 ]
 const [DEFAULT_MODEL] = MODELS
+const modelsOf = (engine) => MODELS.filter((model) => !model.engine || model.engine === engine.id)
 const TEXT_MODEL = MODELS.find((model) => model.id === 'glm-5.3-uncensored')
 const LEVELS = ['off', 'low', 'high', 'max']
 const LEVEL_LABELS = ['Off', 'Low', 'High', 'Max']
@@ -264,7 +273,7 @@ async function suiteBody(fixture, app, checks) {
     })
 
     await checks.check(
-      `${prefix} five models with their live limits, prices, inputs and documented ladder`,
+      `${prefix} its models with their live limits, prices, inputs and documented ladder`,
       async () => {
         const catalog = await engineSettings(app, engine.id, 'settings:catalog')
         const provider = catalog.providers.find((entry) => entry.id === PROVIDER)
@@ -274,9 +283,11 @@ async function suiteBody(fixture, app, checks) {
         const models = catalog.models.filter((model) => model.provider === PROVIDER)
         assert.deepEqual(
           models.map((model) => model.id).sort(),
-          MODELS.map((model) => model.id).sort()
+          modelsOf(engine)
+            .map((model) => model.id)
+            .sort()
         )
-        for (const expected of MODELS) {
+        for (const expected of modelsOf(engine)) {
           const model = models.find((entry) => entry.id === expected.id)
           assert.equal(model.name, expected.name)
           assert.deepEqual(model.thinkingLevels, LEVELS, expected.id)
@@ -313,7 +324,7 @@ async function suiteBody(fixture, app, checks) {
         .filter({ visible: true })
         .click()
       await app.page.getByPlaceholder('Search models…').fill('uncensored')
-      for (const model of MODELS) {
+      for (const model of modelsOf(engine)) {
         await app.page.locator(`[cmdk-item][data-value="${PROVIDER}/${model.id}"]`).waitFor()
       }
       await app.screenshot(`silkcompute-${engine.id}-picker`)

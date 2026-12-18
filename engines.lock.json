@@ -21,7 +21,7 @@
     "repository": "https://github.com/earendil-works/pi.git",
     "tag": "v1.5.1",
     "revision": "dd30101cfc5b0609411dd80b6f93adbc14db14cf",
-    "version": "1.5.1+vengeance.2",
+    "version": "1.5.1+vengeance.3",
     "patches": [
       "patches/pi/0001-vengeance-distribution.patch",
       "patches/pi/0002-preserve-extension-runtime-version.patch",
@@ -36,7 +36,8 @@
       "patches/pi/0012-orcarouter-provider.patch",
       "patches/pi/0013-audn-provider.patch",
       "patches/pi/0014-claude-fable-5-2.patch",
-      "patches/pi/0015-silkcompute-provider.patch"
+      "patches/pi/0015-silkcompute-provider.patch",
+      "patches/pi/0016-silkcompute-deepseek-1214.patch"
     ],
     "packageDir": "pi/node_modules/@earendil-works/pi-coding-agent",
     "entry": "pi/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js"

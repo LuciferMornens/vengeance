@@ -199,6 +199,7 @@ either one separately.
   Off, Low, High and Max reasoning effort. Connect in **Settings → Providers & accounts →
   SilkCompute**, or supply `SILK_API_KEY` in the launch environment. All but GLM-5.3 read images.
   Hy4 reasons at length at every effort and has a 65,536-token output limit, so give it room.
+  The Engine also includes DeepSeek V4.1 Flash 1214 Uncensored (`deepseek-v4.1-flash-1214-uncensored`).
 
 <p align="center">
   <a href="docs/screenshots/settings-models.png"><img src="docs/screenshots/settings-models.png" alt="Settings, Models: default model, default thinking level, response speed for new sessions and per-model thinking levels, with the settings navigation alongside" width="880"></a>
@@ -237,7 +238,7 @@ command palette and inspector are shared.
 
 |            | Engine                                                                                      | Engine 2                                                                                                                                               |
 | ---------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Built from | [pi](https://github.com/earendil-works/pi) `v1.5.1`, build `1.5.1+vengeance.2`              | [Prime Agent](https://github.com/PrimeIntellect-ai/prime-agent) `v0.10.2`, build `0.10.2+vengeance.4`                                                  |
+| Built from | [pi](https://github.com/earendil-works/pi) `v1.5.1`, build `1.5.1+vengeance.3`              | [Prime Agent](https://github.com/PrimeIntellect-ai/prime-agent) `v0.10.2`, build `0.10.2+vengeance.4`                                                  |
 | Runs on    | Electron's Node, so no separate Node install                                                | A native executable that includes its Python kernel package, skills and catalogs                                                                       |
 | Sessions   | One process per open session                                                                | Saved resident sessions that survive closing a tab and are listed under **Background sessions**                                                        |
 | Highlights | Extension gallery, extension dialogs and widgets, project-trust dialog, Abliteration models | Native subagents, goals, schedules (heartbeat and cron), side questions, trace inspection and export, native Fast and Ultrafast OpenAI speed transport |

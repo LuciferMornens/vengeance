@@ -1,14 +1,14 @@
 # Vengeance's pi build
 
 Vengeance builds stable `v1.5.1`, commit `dd30101cfc5b0609411dd80b6f93adbc14db14cf`,
-as `1.5.1+vengeance.2`. See [UPSTREAM.md](../../UPSTREAM.md) and
+as `1.5.1+vengeance.3`. See [UPSTREAM.md](../../UPSTREAM.md) and
 [engines.lock.json](../../engines.lock.json) for the source and maintenance contract.
 
 The active series includes distribution policy (0001), extension runtime version identity (0002),
 native runtime qualification (0003), Windows native test fixtures (0005), Abliteration (0006),
 native session sharing (0007), POSIX shell test paths (0008), MCP host state (0009), OAuth
 refresh rejection (0010), the per-request image limit (0011), OrcaRouter (0012), Audn (0013),
-Claude Fable 5.2 (0014) and SilkCompute (0015).
+Claude Fable 5.2 (0014), SilkCompute (0015) and its DeepSeek V4.1 Flash 1214 model (0016).
 Patch `0005` normalizes the external-editor fixture's temporary path on Windows. Patch `0006`
 also supplies Abliteration's native default model, required by the 1.3 provider-selection contract.
 Rebasing onto 1.4.0 needed two reviewed resolutions: the chord package-boundary test, where 1.4.0's
@@ -244,3 +244,9 @@ cap. Instructions stay in `system` and the output limit travels as
 `max_tokens`. The native `silkcompute.test.ts` qualifies login, environment discovery, the ladder and each
 model's limits, inputs and prices; `scripts/checks/pi-catalog.mjs` checks the staged entries. Retire it
 when upstream supplies qualified support.
+
+Patch `0016` adds DeepSeek V4.1 Flash 1214 Uncensored (`deepseek-v4.1-flash-1214-uncensored`) to that
+provider: 1048576 context, 131072 output, text and images, and $0.24 input, $0.90 output and $0.038 cached
+input per million tokens, from SilkCompute's public models page and docs on 14 December 2026. It shares
+`0015`'s ladder, request shape and default model. `silkcompute.test.ts` and
+`scripts/checks/pi-catalog.mjs` cover it. Retire it with `0015`.
