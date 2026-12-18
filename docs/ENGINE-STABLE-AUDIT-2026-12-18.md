@@ -20,12 +20,12 @@ Sources: [pi release](https://github.com/earendil-works/pi/releases/tag/v1.10.0)
 
 ## pi 1.10.0
 
-1.10.0 is 4,533 commits after 1.5.1. The series goes from 15 patches to 13: `0014` is retired and
-`0016` is folded into `0015`; see the [pi patch guide](../patches/pi/README.md). 1.10.0's pinned
-catalog has Anthropic's `claude-fable-5-2` with the fields `0014` added, and its Claude Code
-identity is already 2.1.322: the retired patch's test and upstream's mid-conversation effort test
-pass 18 of 18 on unpatched `v1.10.0`. Unpatched runs show that `0005` and `0008` still fix 40
-coding-agent failures, five durable symlink cases and chord's package-boundary test, and upstream
+1.10.0 is 4,533 commits after 1.5.1. The series goes from 15 patches to 14: `0014` is retired,
+`0016` is folded into `0015` and `0017` is new; see the [pi patch guide](../patches/pi/README.md).
+1.10.0's pinned catalog has Anthropic's `claude-fable-5-2` with the fields `0014` added, and its
+Claude Code identity is already 2.1.322: the retired patch's test and upstream's mid-conversation
+effort test pass 18 of 18 on unpatched `v1.10.0`. Unpatched runs show that `0005` and `0008` still fix
+40 coding-agent failures, five durable symlink cases and chord's package-boundary test, and upstream
 has none of the other patches.
 
 Each conflict keeps the upstream change. `0005` merges four test import lines. `0006`, `0012` and `0015`
@@ -61,6 +61,17 @@ failures), telemetry and tui. The other workspaces fail only in tests no patch t
 
 The per-patch tests pass on the final series: 181 ai tests in 20 files, with 48 live image tests
 skipped, and 325 coding-agent tests in 16 files. `pi-catalog` passes unchanged.
+
+`0017` fixes a Windows stop that 1.10.0 broke for every command (see the Engine's
+[app adaptations](#engine)): pi's `taskkill /T` on Git Bash misses a command whose Windows parent, a
+fork, has exited. The patch also stops the shell's process group, which the runtime's process table
+still lists: a random token in the shell's script names the group's leader, and a short script in the
+same shell runs `taskkill /T` on each live member. Unpatched, an abort in its Git Bash test leaves both
+`sleep`s running; patched, abort and shutdown stop them. The other shell and bash tool tests pass, 210
+in 10 files, except the grep folder-glob case among the twelve above. On the final series the full
+coding-agent suite fails those twelve and the resume-hint case of `5080-signal-shutdown-extension-cleanup`,
+which also fails alone with `0017` reversed: the harness's own agent folder makes pi add `--agent-dir`
+to the hint. The session selector's reload passed.
 
 ## Prime 0.10.8
 
@@ -147,8 +158,9 @@ seen only unpatched, and `0024`'s reload tests pass. The helper's tests, clippy 
 - 1.10.0 hands Git Bash a Windows command in the `PI_BASH_COMMAND` variable and runs it with `eval`;
   1.5.1 passed it as an argument. Git Bash forks for the `eval`, so the command's process has no living
   parent, and pi's Windows stop, `taskkill /T` on the shell, misses it: a command that Stop or quitting
-  the app should end keeps running. 1.5.1 missed only compound commands such as `cd app && npm test`.
-  `shell/robustness` now finds the command by name, and it reports the survivor; see Known gaps.
+  the app should end kept running. 1.5.1 missed only compound commands such as `cd app && npm test`.
+  New patch `0017` also stops the shell's process group (see below). `shell/robustness` now finds the
+  command by name and checks that it exits on Stop and on quit.
 - Since 1.6.1, a stored credential that does not resolve, such as a `!command` key whose command fails,
   reports `configured: false` with source `stored`. Providers shows such a key as a failed key command
   with a prompt to replace it, and the model picker and editors treat it as a credential problem, not as
@@ -279,7 +291,9 @@ disconnected during a switch and a switch refused while a session operation ran,
 release workflow supplies. `model-parity-real` and `real-providers` read the developer's own account,
 whose Anthropic and ChatGPT sign-ins were refused at refresh, so the default model was not the
 session's; the parity suite now also names a provider called by its bare id as the picker does
-("lm-studio" reads "LM Studio"). `shell/robustness` fails on the Windows bash survivor described above.
+("lm-studio" reads "LM Studio"). `shell/robustness` failed on the Windows bash survivor described above.
+With `0017` it passes and also checks Stop. One of its four runs read the session file after Restart
+engine before the app had stored it, so that step now waits for it.
 The run's other 85 suites passed on the build before the final fixes.
 
 `npm run dist:qa -- --dir` builds the unpacked app, and `shell/packaged` and `engines/packaged` pass
@@ -287,9 +301,6 @@ on it. Live provider QA was not run: it needs paid keys and explicit approval.
 
 ## Known gaps
 
-- On Windows, a bash command that Stop or quitting should end keeps running under the Engine
-  (1.10.0's `eval` fork; 1.5.1 had it for compound commands). A native patch could also stop the
-  command's MSYS process group when it stops the shell's process tree.
 - Engine 2's stopped `python_repl` cell loses the output its preview showed when the call settles.
 - A Stop or session switch during an Engine 2 session's first kernel start waits for the start, and
   past 30 seconds the app reports a timeout; a stop still completes.

@@ -1,6 +1,7 @@
 // Robustness: the Engine killed mid-run (crash state, Restart engine, session kept), stderr noise,
-// quitting with a running agent and a running tool (no orphan processes of OUR app, no main-process
-// error), closing the window while a dialog is open, and single-instance with test mode OFF.
+// stopping a running tool (its command exits), quitting with a running agent and a running tool (no
+// orphan processes of OUR app, no main-process error), closing the window while a dialog is open,
+// and single-instance with test mode OFF.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import electron from 'electron'
@@ -122,11 +123,14 @@ try {
     const agentId = await run.test('activeAgentId')
     const sessionBefore = (await run.test('agentState', agentId)).info.sessionFile
     await run.page.getByRole('button', { name: 'Restart engine' }).click()
-    await waitUntil(async () => (await run.test('agentState', agentId))?.status === 'ready', {
-      timeoutMs: 60_000,
-      label: 'restarted'
-    })
-    const info = (await run.test('agentState', agentId)).info
+    // The status turns ready before the app stores the session file from the Engine's state.
+    const { info } = await waitUntil(
+      async () => {
+        const state = await run.test('agentState', agentId)
+        return state?.status === 'ready' && state.info.sessionFile ? state : undefined
+      },
+      { timeoutMs: 60_000, label: 'restarted with its session file' }
+    )
     assert.equal(info.sessionFile, sessionBefore)
     assert.notEqual(info.pid, killedPid)
     const response = await run.invoke('engine:command', agentId, { type: 'get_messages' })
@@ -146,7 +150,45 @@ try {
     await shot(run.page, 'robust-2-restarted')
   })
 
-  // ── Quit while an agent runs a tool ───────────────────────────────────────────────────────
+  // ── Stop and quit while an agent runs a tool ──────────────────────────────────────────────
+  // On Windows the Engine gives Git Bash the command in its environment, and Git Bash forks to run
+  // it: the command's process can stand outside the app's tree, so it is found by name and, outside
+  // the tree, by its start.
+  const runningSleep = (seconds, since) =>
+    waitUntil(
+      async () => {
+        const table = await processTable()
+        const ours = new Set(descendants(table, run.pid).map((p) => p.pid))
+        return table.find(
+          (p) =>
+            /^sleep(\.exe)?$/i.test(p.name) &&
+            new RegExp(`\\b${seconds}\\b`).test(p.commandLine) &&
+            (ours.has(p.pid) || p.createdMs >= since)
+        )
+      },
+      { timeoutMs: 30_000, label: `sleep ${seconds} running` }
+    )
+
+  await step("Stop during a long bash tool ends the command's process", async () => {
+    server.queue(
+      turn.toolCalls([{ id: 'toolu_stopped', name: 'bash', args: { command: 'sleep 110' } }])
+    )
+    const sent = Date.now()
+    await send(run, 'run a command to stop')
+    const command = await runningSleep(110, sent)
+    try {
+      await run.page.getByRole('button', { name: 'Stop', exact: true }).click()
+      await waitUntil(() => !isAlive(command.pid), {
+        timeoutMs: 10_000,
+        label: 'the stopped command exited'
+      })
+    } finally {
+      if (isAlive(command.pid)) await killTree(command.pid)
+    }
+    await settle(run)
+    assert.deepEqual(run.errors(), [], 'no renderer/main errors')
+  })
+
   await step(
     'quit while running a long bash tool: every process of this app exits, no main error',
     async () => {
@@ -156,22 +198,7 @@ try {
       )
       const sent = Date.now()
       await send(run, 'run a long command')
-      // On Windows the Engine gives Git Bash the command in its environment, and Git Bash forks
-      // to run it: the command's process can stand outside the app's tree, so it is found by name
-      // and, outside the tree, by its start.
-      const command = await waitUntil(
-        async () => {
-          const table = await processTable()
-          const ours = new Set(descendants(table, run.pid).map((p) => p.pid))
-          return table.find(
-            (p) =>
-              /^sleep(\.exe)?$/i.test(p.name) &&
-              /\b120\b/.test(p.commandLine) &&
-              (ours.has(p.pid) || p.createdMs >= sent)
-          )
-        },
-        { timeoutMs: 30_000, label: 'sleep 120 running' }
-      )
+      const command = await runningSleep(120, sent)
       const tree = descendants(await processTable(), run.pid)
       if (!tree.some((p) => p.pid === command.pid)) tree.push(command)
       const engines = tree.filter(

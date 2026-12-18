@@ -7,8 +7,9 @@ as `1.10.0+vengeance.1`. See [UPSTREAM.md](../../UPSTREAM.md) and
 The active series includes distribution policy (0001), extension runtime version identity (0002),
 native runtime qualification (0003), Windows native test fixtures (0005), Abliteration (0006),
 native session sharing (0007), POSIX shell test paths (0008), MCP host state (0009), OAuth
-refresh rejection (0010), the per-request image limit (0011), OrcaRouter (0012), Audn (0013) and
-SilkCompute (0015). `0004` and `0014` are retired, and `0016` is folded into `0015`.
+refresh rejection (0010), the per-request image limit (0011), OrcaRouter (0012), Audn (0013),
+SilkCompute (0015) and Windows shell process groups (0017). `0004` and `0014` are retired, and `0016` is
+folded into `0015`.
 Patch `0005` normalizes the external-editor fixture's temporary path on Windows. Patch `0006`
 also supplies Abliteration's native default model, required by the 1.3 provider-selection contract.
 Rebasing onto 1.4.0 needed two reviewed resolutions: the chord package-boundary test, where 1.4.0's
@@ -304,3 +305,23 @@ cap. Instructions stay in `system` and the output limit travels as
 `max_tokens`. The native `silkcompute.test.ts` qualifies login, environment discovery, the ladder and each
 model's limits, inputs and prices; `scripts/checks/pi-catalog.mjs` checks the staged entries. Retire it
 when upstream supplies qualified support.
+
+Patch `0017` stops what a Windows shell command started when pi aborts it, times it out or exits. Git
+Bash, MSYS2 and Cygwin fork through the Cygwin runtime to run a command, and the fork exits once the
+command starts, so the command's Windows parent is gone: `taskkill /T` on the shell, upstream's only
+Windows stop, misses it. Since 1.10.0's environment transport
+([#12340](https://github.com/earendil-works/pi/issues/12340)) runs each command with `eval`, that
+includes a plain `sleep 120`; 1.5.1 missed only the commands Git Bash forked for, such as
+`cd app && npm test`. The runtime's process table still lists every such process in the shell's
+process group. `createLocalShellOperations` puts a random token on the first line of the shell's script
+as a no-op (`: pi-shell-group-<uuid>;`), so `$LINENO` and error line numbers do not move, and tracks it
+with the shell. To stop the command, `killProcessTree` runs a short script in the same shell: it finds the group's
+leader by the token in `/proc/<pid>/cmdline` (a process whose parent is outside the runtime), runs
+`taskkill /F /T` on the shell pi started and on each live member with its Windows children, and repeats
+for members forked meanwhile. Zombies are skipped, because their Windows PIDs may be reused. The script
+takes about 0.4 seconds; shutdown waits for it as it waits for `taskkill`, and a shell that cannot run
+falls back to `taskkill`. Against Git Bash, `windows-shell-process-group.test.ts` checks that abort and
+shutdown stop two background jobs and the `sleep` each runs; unpatched, the abort leaves both `sleep`s
+running. `shell-kill-process-tree.test.ts` covers the token, the fallback and the shutdown order.
+`packages/durable`'s `NodeExecutionEnv` keeps upstream's stop, because the Engine does not use it. Retire
+the patch when upstream stops a Cygwin-family command's process group.

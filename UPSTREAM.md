@@ -259,6 +259,24 @@ Qualify on every base: the native `transform-messages-image-limit.test.ts` and
 `abliteration.test.ts`. Retire the patch when upstream applies `maxPerRequest`; raise or drop
 Abliteration's value when its API accepts more images.
 
+### Windows shell process groups
+
+pi build `1.10.0+vengeance.1` adds patch `0017`, which stops what a Windows shell command started when
+the Engine aborts it, times it out or exits. Git Bash, MSYS2 and Cygwin fork through the Cygwin runtime
+to run a command, and the fork exits once the command starts, so the command's Windows parent is gone
+and upstream's `taskkill /T` on the shell misses it. Since 1.10.0 runs each command with `eval`, that
+includes a plain `sleep 120`: Stop and quitting the app left it running. The runtime's process table
+still lists the command in the shell's process group. The patch puts a random token on the first line
+of the shell's script as a no-op, and to stop the command it runs a short script in the same shell: the
+script finds the group's leader by the token in `/proc/<pid>/cmdline`, then runs `taskkill /F /T` on
+the shell the Engine started and on each live member with its Windows children, skipping zombies, whose
+Windows PIDs may be reused. A shell that cannot run falls back to upstream's `taskkill`. The script takes
+about 0.4 seconds, and shutdown waits for it.
+
+Qualify on every Windows base: the native `windows-shell-process-group.test.ts` (abort and shutdown
+against Git Bash) and `shell-kill-process-tree.test.ts`, and `scripts/qa/shell/robustness.qa.mjs`.
+Retire the patch when upstream stops a Cygwin-family command's process group.
+
 ## Platforms
 
 Every platform builds natively on its own host; nothing is cross-compiled. `engines.lock.json` schema
@@ -539,7 +557,7 @@ sign-in testing only with explicit user authorization; report coverage gaps rath
 | Image capabilities, live model switches and tool/image delivery     | `scripts/qa/engines/image-capabilities.qa.mjs`, `image-refusal.qa.mjs`; native model-switch and prompt regressions                                                 |
 | Response speed, subscription entitlement and native tier transport  | `scripts/qa/engines/speed-mode-engine2.qa.mjs`, `speed-mode.qa.mjs`, `speed-mode-subscriptions.qa.mjs`; native `service_tiers` and `service_tiers_transport` tests |
 | Stop, compaction transport cancellation, shell context and queues   | `scripts/qa/engines/stop-compaction.qa.mjs`, `bash-queue.qa.mjs`, `scripts/checks/prime-inbox-queue.check.ts`, native regressions in `patches/prime-agent`         |
-| Engine tool processes on Stop and app quit, on Windows too          | `scripts/qa/shell/robustness.qa.mjs`: the command's own process must exit, found by name                                                                           |
+| Engine tool processes on Stop and app quit, on Windows too          | `scripts/qa/shell/robustness.qa.mjs`, native `windows-shell-process-group.test.ts` in `patches/pi`                                                                 |
 | Old history, cross-workspace recovery and executable transition     | `scripts/qa/engines/session-recovery.qa.mjs`, `scripts/qa/engines/candidate-transition.qa.mjs`                                                                     |
 | Mixed-version resident attachment and Close tab versus Stop session | `scripts/qa/engines/resident-upgrade.qa.mjs`, `scripts/qa/engines/resident-close.qa.mjs`; selected-state and transport regressions                                 |
 | Packaged app, external bridge and native helper                     | `scripts/qa/engines/packaged.qa.mjs`, `scripts/checks/prime-auth-native.mjs`, `scripts/checks/prime-auth-oauth.mjs`                                                |

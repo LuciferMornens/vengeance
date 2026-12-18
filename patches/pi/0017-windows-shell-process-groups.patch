@@ -1,0 +1,460 @@
+diff --git a/packages/coding-agent/src/core/tools/bash.ts b/packages/coding-agent/src/core/tools/bash.ts
+index 2c4b56f..1bba414 100644
+--- a/packages/coding-agent/src/core/tools/bash.ts
++++ b/packages/coding-agent/src/core/tools/bash.ts
+@@ -5,6 +5,7 @@ import { spawn } from "child_process";
+ import { type Static, Type } from "typebox";
+ import { waitForChildProcess } from "../../utils/child-process.ts";
+ import {
++	createCygwinShellGroup,
+ 	getShellConfig,
+ 	getShellEnv,
+ 	killProcessTree,
+@@ -129,10 +130,11 @@ export function createLocalShellOperations(shellName: string, resolveShellConfig
+ 
+ 			const transport = shellConfig.commandTransport ?? "argv";
+ 			const commandFromStdin = transport === "stdin";
++			const shellGroup = createCygwinShellGroup(shellConfig);
+ 			const shellEnv = env ?? getShellEnv();
+ 			const child = spawn(
+ 				shellConfig.shell,
+-				transport === "argv" ? [...shellConfig.args, command] : shellConfig.args,
++				transport === "argv" ? [...shellConfig.args, command] : (shellGroup?.args ?? shellConfig.args),
+ 				{
+ 					cwd,
+ 					detached: process.platform !== "win32",
+@@ -145,7 +147,7 @@ export function createLocalShellOperations(shellName: string, resolveShellConfig
+ 				child.stdin?.on("error", () => {});
+ 				child.stdin?.end(command);
+ 			}
+-			if (child.pid) trackDetachedChildPid(child.pid);
++			if (child.pid) trackDetachedChildPid(child.pid, shellGroup);
+ 			const startedAt = performance.now();
+ 			let shellExitedAfterMs: number | undefined;
+ 			child.once("exit", () => {
+diff --git a/packages/coding-agent/src/utils/shell.ts b/packages/coding-agent/src/utils/shell.ts
+index 29f3446..23ccac5 100644
+--- a/packages/coding-agent/src/utils/shell.ts
++++ b/packages/coding-agent/src/utils/shell.ts
+@@ -1,3 +1,4 @@
++import { randomUUID } from "node:crypto";
+ import { accessSync, constants } from "node:fs";
+ import { delimiter, join, win32 } from "node:path";
+ import { spawn, spawnSync } from "child_process";
+@@ -46,6 +47,28 @@ function getBashShellConfig(shell: string): ShellConfig {
+ 	return { shell, args: ["-c"] };
+ }
+ 
++/**
++ * A command of a Windows shell from the Cygwin family (Git Bash, MSYS2, Cygwin). The runtime forks to run a
++ * command, and the fork exits once the command starts, so the command's Windows parent is gone: `taskkill /T`
++ * on the shell misses it, and it keeps running after an abort or exit. The runtime's process table still lists
++ * it in the shell's process group, whose leader has `token` in its command line.
++ */
++export interface CygwinShellGroup {
++	/** The shell's arguments, with `token` in its script. */
++	args: string[];
++	shell: string;
++	token: string;
++}
++
++/** The group to track for a command run with `config`; on Windows only Cygwin's bash takes it in the environment. */
++export function createCygwinShellGroup(config: ShellConfig): CygwinShellGroup | undefined {
++	const script = config.args.at(-1);
++	if (process.platform !== "win32" || config.commandTransport !== "env" || script === undefined) return undefined;
++	const token = `pi-shell-group-${randomUUID()}`;
++	// A no-op on the script's first line, so `$LINENO` and error line numbers stay those of `bash -c`.
++	return { shell: config.shell, token, args: [...config.args.slice(0, -1), `: ${token}; ${script}`] };
++}
++
+ // Other custom shells keep argv. Launchers under WindowsApps (the `bash.exe` alias and its
+ // package directories) start WSL, which does not receive Windows environment variables.
+ function isWindowsBashPath(path: string): boolean {
+@@ -254,10 +277,10 @@ export function sanitizeBinaryOutput(str: string): string {
+  * Detached child processes must be tracked so they can be killed on parent
+  * shutdown signals (SIGHUP/SIGTERM).
+  */
+-const trackedDetachedChildPids = new Set<number>();
++const trackedDetachedChildPids = new Map<number, CygwinShellGroup | undefined>();
+ 
+-export function trackDetachedChildPid(pid: number): void {
+-	trackedDetachedChildPids.add(pid);
++export function trackDetachedChildPid(pid: number, group?: CygwinShellGroup): void {
++	trackedDetachedChildPids.set(pid, group);
+ }
+ 
+ export function untrackDetachedChildPid(pid: number): void {
+@@ -271,14 +294,33 @@ export function killTrackedDetachedChildren(): void {
+ 		// Callers exit right after this. Exiting kills the shell (libuv's job object), and taskkill /T
+ 		// then no longer finds the shell's descendants, so wait for taskkill. windowsHide gives it its own
+ 		// console, so a console close (SIGHUP) does not end it too.
+-		const pidArgs = [...trackedDetachedChildPids].flatMap((pid) => ["/PID", String(pid)]);
+-		spawnSync(getTaskkillPath(), ["/F", "/T", ...pidArgs], {
+-			stdio: "ignore",
+-			timeout: 2000,
+-			windowsHide: true,
+-		});
++		const pids: number[] = [];
++		const groupsByShell = new Map<string, { pid: number; token: string }[]>();
++		for (const [pid, group] of trackedDetachedChildPids) {
++			if (!group) pids.push(pid);
++			else groupsByShell.set(group.shell, [...(groupsByShell.get(group.shell) ?? []), { pid, token: group.token }]);
++		}
++		for (const [shell, groups] of groupsByShell) {
++			const killer = getCygwinShellGroupKiller(groups);
++			const result = spawnSync(shell, killer.args, {
++				env: killer.env,
++				stdio: "ignore",
++				timeout: 5000,
++				windowsHide: true,
++			});
++			// A shell that does not run or finish leaves its trees to taskkill.
++			if (result.error) pids.push(...groups.map(({ pid }) => pid));
++		}
++		if (pids.length > 0) {
++			const pidArgs = pids.flatMap((pid) => ["/PID", String(pid)]);
++			spawnSync(getTaskkillPath(), ["/F", "/T", ...pidArgs], {
++				stdio: "ignore",
++				timeout: 2000,
++				windowsHide: true,
++			});
++		}
+ 	} else {
+-		for (const pid of trackedDetachedChildPids) {
++		for (const pid of trackedDetachedChildPids.keys()) {
+ 			killProcessTree(pid);
+ 		}
+ 	}
+@@ -290,22 +332,95 @@ function getTaskkillPath(): string {
+ 	return join(process.env.SystemRoot || "C:\\Windows", "System32", "taskkill.exe");
+ }
+ 
++// Runs in the shell, so it reads the same runtime's process table. Each line of PI_SHELL_GROUPS is a group's
++// token and the Windows PID of the shell pi started. The leader is the process with the token in its command
++// line whose parent is outside the runtime (ppid 1). taskkill /T ends each started shell and each live member
++// with its Windows children; members forked in the meantime go in up to three more rounds. A zombie is left
++// out: its Windows PID is gone and may already be another process's.
++const CYGWIN_SHELL_GROUP_KILLER = `leaders=() started=()
++while read -r token pid; do
++	[ -n "$token" ] || continue
++	started+=(/PID "$pid")
++	for d in /proc/[0-9]*; do
++		read -r ppid 2>/dev/null < "$d/ppid" && [ "$ppid" = 1 ] || continue
++		mapfile -d "" -t argv 2>/dev/null < "$d/cmdline" || continue
++		case "\${argv[*]}" in *"$token"*) leaders+=("\${d#/proc/}"); break ;; esac
++	done
++done <<< "$PI_SHELL_GROUPS"
++members() {
++	pids=()
++	for d in /proc/[0-9]*; do
++		read -r pgid 2>/dev/null < "$d/pgid" || continue
++		case " \${leaders[*]} " in *" $pgid "*) ;; *) continue ;; esac
++		read -r stat 2>/dev/null < "$d/stat" || continue
++		stat=\${stat##*) }
++		[ "\${stat%% *}" != Z ] || continue
++		read -r winpid 2>/dev/null < "$d/winpid" && pids+=(/PID "$winpid")
++	done
++}
++members
++MSYS2_ARG_CONV_EXCL="*" "$PI_TASKKILL" /F /T "\${started[@]}" "\${pids[@]}"
++for round in 1 2 3; do
++	members
++	[ \${#pids[@]} -gt 0 ] || break
++	MSYS2_ARG_CONV_EXCL="*" "$PI_TASKKILL" /F /T "\${pids[@]}"
++done`;
++
++/** Arguments and environment, for the groups' shell, that kill the groups and their shells. */
++function getCygwinShellGroupKiller(groups: { pid: number; token: string }[]): {
++	args: string[];
++	env: NodeJS.ProcessEnv;
++} {
++	return {
++		args: ["-c", CYGWIN_SHELL_GROUP_KILLER],
++		env: {
++			...process.env,
++			PI_SHELL_GROUPS: groups.map(({ pid, token }) => `${token} ${pid}`).join("\n"),
++			// Bash runs a command name with a slash as a path.
++			PI_TASKKILL: getTaskkillPath().replaceAll("\\", "/"),
++		},
++	};
++}
++
++/** Kill a process tree with taskkill /T, which follows the Windows parents of the descendants. */
++function killWindowsProcessTree(pid: number): void {
++	try {
++		const child = spawn(getTaskkillPath(), ["/F", "/T", "/PID", String(pid)], {
++			stdio: "ignore",
++			detached: true,
++			windowsHide: true,
++		});
++		// A failed spawn emits "error" asynchronously; consume it to avoid crashing Node.
++		child.once("error", () => {});
++	} catch {
++		// Ignore errors if taskkill fails.
++	}
++}
++
++/** Kill a Cygwin-family shell and its process group, or its tree with taskkill if the shell cannot run. */
++function killCygwinShellGroup(pid: number, group: CygwinShellGroup): void {
++	const killer = getCygwinShellGroupKiller([{ pid, token: group.token }]);
++	try {
++		const child = spawn(group.shell, killer.args, {
++			env: killer.env,
++			stdio: "ignore",
++			detached: true,
++			windowsHide: true,
++		});
++		child.once("error", () => killWindowsProcessTree(pid));
++	} catch {
++		killWindowsProcessTree(pid);
++	}
++}
++
+ /**
+  * Kill a process and all its children (cross-platform)
+  */
+ export function killProcessTree(pid: number): void {
+ 	if (process.platform === "win32") {
+-		try {
+-			const child = spawn(getTaskkillPath(), ["/F", "/T", "/PID", String(pid)], {
+-				stdio: "ignore",
+-				detached: true,
+-				windowsHide: true,
+-			});
+-			// A failed spawn emits "error" asynchronously; consume it to avoid crashing Node.
+-			child.once("error", () => {});
+-		} catch {
+-			// Ignore errors if taskkill fails.
+-		}
++		const group = trackedDetachedChildPids.get(pid);
++		if (group) killCygwinShellGroup(pid, group);
++		else killWindowsProcessTree(pid);
+ 	} else {
+ 		if (process.platform === "darwin") {
+ 			// macOS signals group members individually after releasing the group lock. A killed
+diff --git a/packages/coding-agent/test/shell-kill-process-tree.test.ts b/packages/coding-agent/test/shell-kill-process-tree.test.ts
+index 074d5b0..e145d24 100644
+--- a/packages/coding-agent/test/shell-kill-process-tree.test.ts
++++ b/packages/coding-agent/test/shell-kill-process-tree.test.ts
+@@ -1,6 +1,14 @@
+ import type * as ChildProcess from "node:child_process";
++import { EventEmitter } from "node:events";
+ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+-import { killProcessTree, killTrackedDetachedChildren, trackDetachedChildPid } from "../src/utils/shell.ts";
++import {
++	type CygwinShellGroup,
++	createCygwinShellGroup,
++	killProcessTree,
++	killTrackedDetachedChildren,
++	trackDetachedChildPid,
++	untrackDetachedChildPid,
++} from "../src/utils/shell.ts";
+ 
+ const { spawnMock, spawnSyncMock } = vi.hoisted(() => ({
+ 	spawnMock: vi.fn(),
+@@ -126,3 +134,113 @@ describe("killTrackedDetachedChildren", () => {
+ 		expect(vi.mocked(process.kill).mock.calls).toEqual([[-1234, "SIGKILL"]]);
+ 	});
+ });
++
++// A command of Git Bash, MSYS2 or Cygwin runs in a fork that exits once the command starts, so taskkill /T on
++// the shell misses it. The shell's runtime still lists it in the shell's process group.
++describe("Cygwin-family shell groups on Windows", () => {
++	const gitBash = "C:\\Program Files\\Git\\bin\\bash.exe";
++	const group = (token: string, shell = gitBash): CygwinShellGroup => ({ args: [], shell, token });
++
++	beforeEach(() => {
++		Object.defineProperty(process, "platform", { configurable: true, value: "win32" });
++	});
++
++	afterEach(() => {
++		spawnMock.mockReset();
++		spawnSyncMock.mockReset();
++		if (platformDescriptor) Object.defineProperty(process, "platform", platformDescriptor);
++	});
++
++	it("puts a token on the first line of the script of shells that take the command in the environment", () => {
++		const created = createCygwinShellGroup({ shell: gitBash, args: ["-c", "eval x\ny"], commandTransport: "env" });
++
++		expect(created?.token).toMatch(/^pi-shell-group-[0-9a-f-]{36}$/);
++		expect(created).toEqual({
++			shell: gitBash,
++			token: created?.token,
++			args: ["-c", `: ${created?.token}; eval x\ny`],
++		});
++		expect(createCygwinShellGroup({ shell: gitBash, args: ["-c"] })).toBeUndefined();
++		expect(createCygwinShellGroup({ shell: "pwsh.exe", args: ["-Command"] })).toBeUndefined();
++
++		Object.defineProperty(process, "platform", { configurable: true, value: "linux" });
++		expect(
++			createCygwinShellGroup({ shell: "/bin/bash", args: ["-c", "x"], commandTransport: "env" }),
++		).toBeUndefined();
++	});
++
++	it("kills a tracked group through its shell, and its tree with taskkill if the shell cannot run", () => {
++		const killer = new EventEmitter();
++		spawnMock.mockReturnValueOnce(killer).mockReturnValueOnce(new EventEmitter());
++		trackDetachedChildPid(1234, group("pi-shell-group-a"));
++
++		killProcessTree(1234);
++
++		expect(spawnMock).toHaveBeenCalledTimes(1);
++		expect(spawnMock).toHaveBeenCalledWith(
++			gitBash,
++			["-c", expect.stringContaining("/proc/")],
++			expect.objectContaining({
++				detached: true,
++				env: expect.objectContaining({
++					PI_SHELL_GROUPS: "pi-shell-group-a 1234",
++					PI_TASKKILL: expect.stringMatching(/^[^\\]+\/taskkill\.exe$/),
++				}),
++				stdio: "ignore",
++				windowsHide: true,
++			}),
++		);
++
++		killer.emit("error", new Error("spawn ENOENT"));
++
++		expect(spawnMock).toHaveBeenLastCalledWith(
++			expect.stringMatching(/taskkill\.exe$/),
++			["/F", "/T", "/PID", "1234"],
++			{ detached: true, stdio: "ignore", windowsHide: true },
++		);
++		untrackDetachedChildPid(1234);
++	});
++
++	it("waits for each shell's group kill and one taskkill of the other trees on shutdown", () => {
++		spawnSyncMock.mockReturnValue({ status: 0 });
++		trackDetachedChildPid(1, group("a"));
++		trackDetachedChildPid(2, group("b"));
++		trackDetachedChildPid(3, group("c", "C:\\msys64\\usr\\bin\\bash.exe"));
++		trackDetachedChildPid(4);
++
++		killTrackedDetachedChildren();
++
++		expect(spawnMock).not.toHaveBeenCalled();
++		expect(spawnSyncMock.mock.calls).toEqual([
++			[
++				gitBash,
++				["-c", expect.any(String)],
++				expect.objectContaining({ env: expect.objectContaining({ PI_SHELL_GROUPS: "a 1\nb 2" }), timeout: 5000 }),
++			],
++			[
++				"C:\\msys64\\usr\\bin\\bash.exe",
++				["-c", expect.any(String)],
++				expect.objectContaining({ env: expect.objectContaining({ PI_SHELL_GROUPS: "c 3" }) }),
++			],
++			[
++				expect.stringMatching(/taskkill\.exe$/),
++				["/F", "/T", "/PID", "4"],
++				expect.objectContaining({ timeout: 2000 }),
++			],
++		]);
++	});
++
++	it("leaves the trees to taskkill on shutdown when their shell does not run", () => {
++		spawnSyncMock.mockReturnValueOnce({ error: new Error("spawnSync ENOENT") }).mockReturnValue({ status: 0 });
++		trackDetachedChildPid(1, group("a"));
++
++		killTrackedDetachedChildren();
++
++		expect(spawnSyncMock).toHaveBeenCalledTimes(2);
++		expect(spawnSyncMock).toHaveBeenLastCalledWith(
++			expect.stringMatching(/taskkill\.exe$/),
++			["/F", "/T", "/PID", "1"],
++			expect.objectContaining({ timeout: 2000, windowsHide: true }),
++		);
++	});
++});
+diff --git a/packages/coding-agent/test/windows-shell-process-group.test.ts b/packages/coding-agent/test/windows-shell-process-group.test.ts
+new file mode 100644
+index 0000000..8e93588
+--- /dev/null
++++ b/packages/coding-agent/test/windows-shell-process-group.test.ts
+@@ -0,0 +1,86 @@
++import { existsSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { describe, expect, it } from "vitest";
++import { createLocalShellOperations } from "../src/core/tools/bash.ts";
++import { getShellConfig, killTrackedDetachedChildren } from "../src/utils/shell.ts";
++
++const gitBash = `${process.env.ProgramFiles}\\Git\\bin\\bash.exe`;
++
++function isRunning(pid: number): boolean {
++	try {
++		process.kill(pid, 0);
++		return true;
++	} catch {
++		return false;
++	}
++}
++
++/** Run a command whose shell prints the Windows PIDs of the other members of its process group. */
++async function startProcessGroup(
++	signal?: AbortSignal,
++): Promise<{ pids: number[]; run: Promise<{ exitCode: number | null }> }> {
++	let output = "";
++	let listed: () => void = () => {};
++	const membersListed = new Promise<void>((resolve) => {
++		listed = resolve;
++	});
++	const operations = createLocalShellOperations("bash", () => getShellConfig(gitBash));
++	// Builtins only, so the listing adds no member: the two jobs and the `sleep` each runs.
++	const command = [
++		"sleep 60 & { cd . && sleep 61; } &",
++		"sleep 1",
++		'for d in /proc/[0-9]*; do read -r g 2>/dev/null < "$d/pgid" && [ "$g" = $$ ] && [ "$d" != "/proc/$$" ] && read -r w < "$d/winpid" && echo "$w"; done',
++		"echo listed",
++		"wait",
++	].join("\n");
++	const run = operations.exec(command, tmpdir(), {
++		onData: (data) => {
++			output += data.toString();
++			if (output.includes("listed\n")) listed();
++		},
++		signal,
++	});
++	await membersListed;
++	const pids = output
++		.split("\n")
++		.filter((line) => /^\d+$/.test(line))
++		.map(Number);
++	return { pids, run };
++}
++
++/** Stop the members with `stop`, expect them gone, and end any that are left. */
++async function expectStopped(pids: number[], stop: () => Promise<void>): Promise<void> {
++	try {
++		expect(pids.length).toBeGreaterThanOrEqual(2);
++		expect(pids.filter(isRunning)).toEqual(pids);
++
++		await stop();
++
++		await expect.poll(() => pids.filter(isRunning), { timeout: 10_000 }).toEqual([]);
++	} finally {
++		for (const pid of pids.filter(isRunning)) process.kill(pid);
++	}
++}
++
++// Git Bash forks to run a command, and the fork exits once the command starts, so the command's Windows
++// parent is gone. `taskkill /T` on the shell missed it: a stopped command kept running.
++describe.skipIf(process.platform !== "win32" || !existsSync(gitBash))("Windows shell process groups", () => {
++	it("stops forked commands and background jobs on abort", async () => {
++		const controller = new AbortController();
++		const { pids, run } = await startProcessGroup(controller.signal);
++
++		await expectStopped(pids, async () => {
++			controller.abort();
++			await expect(run).rejects.toThrow("aborted");
++		});
++	}, 30_000);
++
++	it("stops forked commands and background jobs on shutdown", async () => {
++		const { pids, run } = await startProcessGroup();
++
++		await expectStopped(pids, async () => {
++			killTrackedDetachedChildren();
++			await run;
++		});
++	}, 30_000);
++});
