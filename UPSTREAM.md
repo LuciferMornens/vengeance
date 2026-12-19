@@ -408,7 +408,7 @@ actual baseline identity rather than substituting a Windows package or an unbuil
 ### Electron's macOS background runtime
 
 `src/main/electron-node.ts` centralizes Electron-as-Node executable selection. Windows and Linux use
-`process.execPath`. On macOS, the pinned Electron 44.12.1 exposes an internal `process.helperExecPath`
+`process.execPath`. On macOS, Electron 44 exposes an internal `process.helperExecPath`
 property outside its public TypeScript declarations. The app validates that typed boundary and uses
 the executable helper from the Electron bundle, whose signed `LSUIElement` identity keeps background
 Node work out of the Dock. Missing, invalid or unavailable helper paths fail closed. Do not fall back
