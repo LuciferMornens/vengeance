@@ -10,7 +10,10 @@ historical qualification reports.
 Use Git Bash on Windows. Node's supported minimum and all JavaScript versions are pinned in
 `package.json` and `package-lock.json`; install with `npm ci`. Native engine/helper builds also
 need the toolchains listed in `UPSTREAM.md`. `allowScripts` permits the approved esbuild packages.
-If Electron's downloaded runtime is missing, run `node node_modules/electron/install.js`.
+`overrides` gives electron-updater and electron-builder's app-builder-lib semver 7.8.6, the fix
+for GHSA-rfgr-cjwv-66j6, in place of the `~7.7.3` both declare; remove an entry once its package
+declares a range that includes 7.8.6. If Electron's downloaded runtime is missing, run
+`node node_modules/electron/install.js`.
 
 The stack is Electron, electron-vite, React, strict TypeScript, Tailwind v4, Radix, Motion,
 Zustand and Playwright. Fonts are local Geist/Geist Mono packages. Markdown uses react-markdown,
