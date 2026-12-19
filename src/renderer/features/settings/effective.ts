@@ -6,6 +6,7 @@ import { findSetting } from '@shared/api/settings-schema'
 import { on } from '../../lib/ipc'
 import { selectWorkspaceEngine, useApp, workspaceEngine } from '../../store/app'
 import { useAgents } from '../../store/agents'
+import { PRIME_GLOBAL_ONLY_KEYS } from '../engines/prime-schema'
 import { settingsInvokeForFolder } from './ipc'
 import { getAt, splitKey } from './values'
 
@@ -140,9 +141,11 @@ function resolveEffective(
   engine: EngineId
 ): JsonValue | undefined {
   const path = splitKey(key)
-  const project = snapshot?.project?.trust.effective
-    ? getAt(snapshot.project.data, path)
-    : undefined
+  const fromProject = engine !== 'prime' || !PRIME_GLOBAL_ONLY_KEYS.has(key)
+  const project =
+    fromProject && snapshot?.project?.trust.effective
+      ? getAt(snapshot.project.data, path)
+      : undefined
   const value = project ?? getAt(snapshot?.global.data, path)
   if (value !== undefined) return value
   const fallback = engine === 'pi' ? findSetting(key)?.default : undefined

@@ -6,8 +6,8 @@ import type {
   SettingsScope,
   SettingsSnapshot
 } from '@shared/api/settings'
-import { SETTINGS, type SettingDef } from '@shared/api/settings-schema'
-import { PRIME_SETTINGS_GROUPS } from '../engines/prime-schema'
+import { legacySettingValue, SETTINGS, type SettingDef } from '@shared/api/settings-schema'
+import { PRIME_GLOBAL_ONLY_KEYS, PRIME_SETTINGS_GROUPS } from '../engines/prime-schema'
 
 export type SettingChange = Pick<
   SettingDef,
@@ -64,6 +64,18 @@ export function getAt(root: JsonObject | undefined, path: SettingPath): JsonValu
   return current
 }
 
+/** A file's value for a setting as its engine reads it: pi also takes it from a legacy key it migrates. */
+export function settingAt(
+  root: JsonObject | undefined,
+  path: SettingPath,
+  engine: EngineId
+): JsonValue | undefined {
+  const value = getAt(root, path)
+  return value === undefined && engine === 'pi'
+    ? legacySettingValue(root, path.join('.'))
+    : value
+}
+
 /** What changing a setting takes: terminal-only and GUI-honored settings need no engine restart. */
 export function settingEffect(def: SettingChange): 'restart' | 'none' {
   if (def.effect) return def.effect
@@ -73,7 +85,8 @@ export function settingEffect(def: SettingChange): 'restart' | 'none' {
 
 /**
  * Schema settings whose value differs between two snapshots, as engines read them: the global file, plus the active
- * project's file while that folder is trusted (compared only when both snapshots are of the same folder).
+ * project's file while that folder is trusted (compared only when both snapshots are of the same folder) for the
+ * settings the engine takes from a project.
  */
 export function changedSettings(
   previous: SettingsSnapshot,
@@ -86,7 +99,7 @@ export function changedSettings(
     sameProject && previous.project?.trust.effective ? previous.project.data : undefined
   const projectAfter = sameProject && next.project?.trust.effective ? next.project.data : undefined
   const valueAt = (data: JsonObject | undefined, path: SettingPath) => {
-    const value = getAt(data, path)
+    const value = settingAt(data, path, engine)
     // Prime saves its typed Option fields as null; both null and absent mean inherit/default.
     return engine === 'prime' && value === null ? undefined : value
   }
@@ -98,9 +111,10 @@ export function changedSettings(
   return (engine === 'prime' ? PRIME_SETTINGS : SETTINGS).filter((def) =>
     [def.key, ...(def.alsoKeys ?? [])].some((key) => {
       const path = splitKey(key)
+      const fromProject = engine !== 'prime' || !PRIME_GLOBAL_ONLY_KEYS.has(key)
       return (
         (scope !== 'project' && differs(previous.global.data, next.global.data, path)) ||
-        (scope !== 'global' && differs(projectBefore, projectAfter, path))
+        (scope !== 'global' && fromProject && differs(projectBefore, projectAfter, path))
       )
     })
   )

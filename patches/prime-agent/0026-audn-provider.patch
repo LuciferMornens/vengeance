@@ -1,8 +1,8 @@
 diff --git a/crates/pa-ai/src/env_api_keys.rs b/crates/pa-ai/src/env_api_keys.rs
-index fdcdb9f..1b44142 100644
+index 57ea69531..d8aa972fc 100644
 --- a/crates/pa-ai/src/env_api_keys.rs
 +++ b/crates/pa-ai/src/env_api_keys.rs
-@@ -19,6 +19,7 @@ pub fn get_api_key_env_vars(provider: &str) -> Option<Vec<&'static str>> {
+@@ -20,6 +20,7 @@ pub fn get_api_key_env_vars(provider: &str) -> Option<Vec<&'static str>> {
                  "groq" => "GROQ_API_KEY",
                  "cerebras" => "CEREBRAS_API_KEY",
                  "xai" => "XAI_API_KEY",
@@ -11,7 +11,7 @@ index fdcdb9f..1b44142 100644
                  "orcarouter" => "ORCAROUTER_API_KEY",
                  "vercel-ai-gateway" => "AI_GATEWAY_API_KEY",
 diff --git a/crates/pa-ai/src/models_generated.rs b/crates/pa-ai/src/models_generated.rs
-index 2c11cd2..77c6e96 100644
+index 59e84983c..f9ab337e0 100644
 --- a/crates/pa-ai/src/models_generated.rs
 +++ b/crates/pa-ai/src/models_generated.rs
 @@ -138,6 +138,43 @@ static RAW_MODELS: &[RawModel] = &[
@@ -58,38 +58,9 @@ index 2c11cd2..77c6e96 100644
      RawModel {
          provider: "azure-openai-responses",
          id: "gpt-4",
-@@ -4520,14 +4557,14 @@ mod tests {
-         let providers = get_providers();
-         assert_eq!(
-             providers.len(),
--            33,
--            "the TS fallback providers + OrcaRouter"
-+            34,
-+            "the TS fallback providers + Audn + OrcaRouter"
-         );
-         let total: usize = providers
-             .iter()
-             .map(|provider| get_models(provider).len())
-             .sum();
--        assert_eq!(total, 153, "the TS fallback models + OrcaRouter's");
-+        assert_eq!(total, 154, "the TS fallback models + Audn's + OrcaRouter's");
-         assert_eq!(
-             get_models("prime-inference").len(),
-             110,
-@@ -4550,8 +4587,8 @@ mod tests {
-         }
-         assert_eq!(
-             tuples.len(),
--            44,
--            "42 public transport tuples + OrcaRouter + Prime Inference"
-+            45,
-+            "42 public transport tuples + Audn + OrcaRouter + Prime Inference"
-         );
-     }
- 
-@@ -4571,6 +4608,32 @@ mod tests {
-         assert!(get_models("nope").is_empty());
-     }
+@@ -4612,6 +4649,32 @@ mod tests {
+     use super::*;
+     use crate::types::ModelExt;
  
 +    #[test]
 +    fn audn_declares_the_documented_efforts_without_off_and_accepted_request_shape() {
@@ -121,10 +92,10 @@ index 2c11cd2..77c6e96 100644
      fn orcarouter_declares_the_documented_efforts_and_accepted_request_shape() {
          use crate::types::ModelThinkingLevel::{High, Low, Max, Off};
 diff --git a/crates/pa-cli/src/provider_login.rs b/crates/pa-cli/src/provider_login.rs
-index 17f0239..39479ee 100644
+index 4acc6ee3b..2d5085ebe 100644
 --- a/crates/pa-cli/src/provider_login.rs
 +++ b/crates/pa-cli/src/provider_login.rs
-@@ -27,6 +27,7 @@ const SUBSCRIPTION_PROVIDERS: [(&str, &str); 4] = [
+@@ -25,6 +25,7 @@ const SUBSCRIPTION_PROVIDERS: [(&str, &str); 4] = [
  const BUILT_IN_PROVIDER_DISPLAY_NAMES: &[(&str, &str)] = &[
      ("anthropic", "Anthropic"),
      ("amazon-bedrock", "Amazon Bedrock"),
@@ -133,7 +104,7 @@ index 17f0239..39479ee 100644
      ("cerebras", "Cerebras"),
      ("cloudflare-ai-gateway", "Cloudflare AI Gateway"),
 diff --git a/crates/pa-core/src/models/resolver.rs b/crates/pa-core/src/models/resolver.rs
-index 4ebc184..b0b8e2e 100644
+index 3f0dc7495..fd794daa0 100644
 --- a/crates/pa-core/src/models/resolver.rs
 +++ b/crates/pa-core/src/models/resolver.rs
 @@ -11,6 +11,7 @@ pub fn default_model_per_provider(provider: &str) -> Option<&'static str> {
@@ -145,10 +116,10 @@ index 4ebc184..b0b8e2e 100644
          "openai-codex" => "gpt-5.5",
          "prime-inference" => PRIME_INFERENCE_DEFAULT_MODEL_ID,
 diff --git a/crates/pa-models/src/chain.rs b/crates/pa-models/src/chain.rs
-index 4894978..361f716 100644
+index e075f0a29..648122887 100644
 --- a/crates/pa-models/src/chain.rs
 +++ b/crates/pa-models/src/chain.rs
-@@ -355,16 +355,20 @@ mod tests {
+@@ -535,16 +535,20 @@ mod tests {
          let models = catalog.resolve(None);
          assert_eq!(
              models.len(),
@@ -173,7 +144,7 @@ index 4894978..361f716 100644
              .count()
      }
  
-@@ -373,7 +377,11 @@ mod tests {
+@@ -553,7 +557,11 @@ mod tests {
          let empty = tempfile::tempdir().unwrap();
          let compiled =
              ModelCatalog::with_bundled_dir(Some(empty.path().into()), Some(empty.path().into()));
@@ -186,7 +157,7 @@ index 4894978..361f716 100644
  
          let dir = tempfile::tempdir().unwrap();
          std::fs::write(
-@@ -383,7 +391,7 @@ mod tests {
+@@ -563,7 +571,7 @@ mod tests {
          .unwrap();
          let bundled =
              ModelCatalog::with_bundled_dir(Some(dir.path().into()), Some(dir.path().into()));
@@ -195,7 +166,7 @@ index 4894978..361f716 100644
  
          let snapshot = json!({
              "url": MODEL_CATALOG_URL,
-@@ -400,7 +408,7 @@ mod tests {
+@@ -580,7 +588,7 @@ mod tests {
              ModelCatalog::with_bundled_dir(Some(dir.path().into()), Some(dir.path().into()));
          let models = cached.resolve(None);
          assert!(models.iter().any(|m| m.id == "cached-a"), "cache wins");
@@ -205,7 +176,7 @@ index 4894978..361f716 100644
  
      #[test]
 diff --git a/crates/pa-models/src/transports.rs b/crates/pa-models/src/transports.rs
-index 9e21b26..88cb483 100644
+index 9e21b26e9..88cb483ed 100644
 --- a/crates/pa-models/src/transports.rs
 +++ b/crates/pa-models/src/transports.rs
 @@ -50,7 +50,7 @@ pub fn compiled_transport_tuples() -> Vec<(&'static str, &'static str, &'static
@@ -218,7 +189,7 @@ index 9e21b26..88cb483 100644
  /// Add the compiled entries of [`COMPILED_ONLY_PROVIDERS`] that `models` lacks.
  pub fn join_compiled_only_entries(models: &mut Vec<Model>) {
 diff --git a/crates/pa-types/src/ai/mod.rs b/crates/pa-types/src/ai/mod.rs
-index a8ca2d7..01885aa 100644
+index 7e2ab696c..77e5e8d4d 100644
 --- a/crates/pa-types/src/ai/mod.rs
 +++ b/crates/pa-types/src/ai/mod.rs
 @@ -62,6 +62,7 @@ pub enum KnownProvider {

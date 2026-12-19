@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { AlertTriangle, CornerDownRight, ImageIcon, ListEnd, SquareTerminal, X } from 'lucide-react'
+import { AlertTriangle, CornerDownRight, ImageIcon, Inbox, ListEnd, SquareTerminal, X } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { spring } from '../../lib/motion'
 import type { BashRun } from '../../store/agent-state'
@@ -130,10 +130,11 @@ export interface QueuedItem {
   images: number
 }
 
-export function QueueChips({ items, onRemove, onRestore }: { items: QueuedItem[]; onRemove(item: QueuedItem): void; onRestore(): void }) {
+/** The user's queued messages as chips, and a count of the rows the engine queued itself (`engineRows`). */
+export function QueueChips({ items, engineRows, onRemove, onRestore }: { items: QueuedItem[]; engineRows: number; onRemove(item: QueuedItem): void; onRestore(): void }) {
   return (
     <AnimatePresence initial={false}>
-      {items.length > 0 && (
+      {(items.length > 0 || engineRows > 0) && (
         <motion.div
           key="queue"
           initial={{ height: 0, opacity: 0 }}
@@ -173,12 +174,22 @@ export function QueueChips({ items, onRemove, onRestore }: { items: QueuedItem[]
                   </motion.span>
                 ))}
               </AnimatePresence>
+              {engineRows > 0 && (
+                <Tooltip content="Notices the engine queued for the agent, such as finished background commands. It delivers them itself." side="top">
+                  <span className="inline-flex h-6 items-center gap-1.5 rounded-sm px-2 text-xs text-fg-3 shadow-[inset_0_0_0_1px_var(--hairline)]">
+                    <Inbox className="size-3 shrink-0" />
+                    {engineRows} engine {engineRows === 1 ? 'notice' : 'notices'}
+                  </span>
+                </Tooltip>
+              )}
             </div>
-            <Tooltip content="Move queued messages back into the editor" hotkey="alt+↑" side="top">
-              <button type="button" onClick={onRestore} className="h-6 shrink-0 rounded-sm px-2 text-xs text-fg-3 hover:bg-hover hover:text-fg-2">
-                Edit queue
-              </button>
-            </Tooltip>
+            {items.length > 0 && (
+              <Tooltip content="Move queued messages back into the editor" hotkey="alt+↑" side="top">
+                <button type="button" onClick={onRestore} className="h-6 shrink-0 rounded-sm px-2 text-xs text-fg-3 hover:bg-hover hover:text-fg-2">
+                  Edit queue
+                </button>
+              </Tooltip>
+            )}
           </div>
         </motion.div>
       )}

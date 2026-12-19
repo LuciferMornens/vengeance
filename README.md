@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LuciferMornens/vengeance/releases/latest"><img alt="Version 0.4.2" src="https://img.shields.io/badge/version-0.4.2-FF4D3D?style=flat-square"></a>
+  <a href="https://github.com/LuciferMornens/vengeance/releases/latest"><img alt="Version 0.4.3" src="https://img.shields.io/badge/version-0.4.3-FF4D3D?style=flat-square"></a>
   <a href="https://github.com/LuciferMornens/vengeance/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/LuciferMornens/vengeance/actions/workflows/ci.yml/badge.svg"></a>
   <a href="#download"><img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square"></a>
   <a href="#download"><img alt="macOS arm64 and x64" src="https://img.shields.io/badge/macOS-arm64%20%7C%20x64-000000?style=flat-square"></a>
@@ -199,6 +199,7 @@ either one separately.
   Off, Low, High and Max reasoning effort. Connect in **Settings → Providers & accounts →
   SilkCompute**, or supply `SILK_API_KEY` in the launch environment. All but GLM-5.3 read images.
   Hy4 reasons at length at every effort and has a 65,536-token output limit, so give it room.
+  The Engine also includes DeepSeek V4.1 Flash 1214 Uncensored (`deepseek-v4.1-flash-1214-uncensored`).
 
 <p align="center">
   <a href="docs/screenshots/settings-models.png"><img src="docs/screenshots/settings-models.png" alt="Settings, Models: default model, default thinking level, response speed for new sessions and per-model thinking levels, with the settings navigation alongside" width="880"></a>
@@ -237,7 +238,7 @@ command palette and inspector are shared.
 
 |            | Engine                                                                                      | Engine 2                                                                                                                                               |
 | ---------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Built from | [pi](https://github.com/earendil-works/pi) `v1.5.1`, build `1.5.1+vengeance.2`              | [Prime Agent](https://github.com/PrimeIntellect-ai/prime-agent) `v0.10.2`, build `0.10.2+vengeance.4`                                                  |
+| Built from | [pi](https://github.com/earendil-works/pi) `v1.10.0`, build `1.10.0+vengeance.1`            | [Prime Agent](https://github.com/PrimeIntellect-ai/prime-agent) `v0.10.8`, build `0.10.8+vengeance.1`                                                  |
 | Runs on    | Electron's Node, so no separate Node install                                                | A native executable that includes its Python kernel package, skills and catalogs                                                                       |
 | Sessions   | One process per open session                                                                | Saved resident sessions that survive closing a tab and are listed under **Background sessions**                                                        |
 | Highlights | Extension gallery, extension dialogs and widgets, project-trust dialog, Abliteration models | Native subagents, goals, schedules (heartbeat and cron), side questions, trace inspection and export, native Fast and Ultrafast OpenAI speed transport |
@@ -477,7 +478,8 @@ installer.
   immediately. Partially streamed text from an unfinished turn is not guaranteed to replay.
 - **Images on text-only models.** The Engine sends the message without the images. Engine 2 refuses
   it unless its image model setting (**Settings → Models**) names a signed-in model that reads
-  images, which then answers that message. The composer says which will happen before you send.
+  images, which then answers that message. A refused message goes back to the composer to send again.
+  The composer says which will happen before you send.
 - **Switching engines.** A recovery copy stays with the source engine. Native goals, schedules and
   child workers do not transfer, and nonempty ephemeral sessions cannot switch.
 - **Subagent histories.** The sidebar lists main conversations. Subagent histories of both engines
@@ -577,8 +579,9 @@ The app version is defined in [package.json](package.json).
 
 ### Release notes
 
-**Latest: [Vengeance 0.4.2](docs/RELEASE-0.4.2.md)** adds SilkCompute's five abliterated models to both
-engines. Published packages are on the
+**Latest: [Vengeance 0.4.3](docs/RELEASE-0.4.3.md)** moves the Engine to pi 1.10.0 and Engine 2 to
+Prime Agent 0.10.8, ends Windows bash commands on Stop and quit, and adds DeepSeek V4.1 Flash 1214
+Uncensored to the Engine. Published packages are on the
 [GitHub release](https://github.com/LuciferMornens/vengeance/releases/latest).
 
 <details>
@@ -589,6 +592,7 @@ They are evidence, not current installation status or promises that local genera
 exist. Use the lockfile and current guides for maintenance instructions. Reports before 0.3.0 cover
 local Windows x64 builds only.
 
+- [Release 0.4.2](docs/RELEASE-0.4.2.md): SilkCompute's abliterated models on both engines.
 - [Release 0.4.1](docs/RELEASE-0.4.1.md): Claude Fable 5.2 on both engines and the Engine on pi 1.5.1.
 - [Release 0.4.0](docs/RELEASE-0.4.0.md): Audn on both engines and Engine 2's image refusals shown.
 - [Release 0.3.9](docs/RELEASE-0.3.9.md): OrcaRouter and both engines on their newest stable

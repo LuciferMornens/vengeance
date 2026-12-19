@@ -69,6 +69,7 @@ const BOOLEAN_SETTINGS = [
   'autoRefine.enabled',
   'autoRefine.compact',
   'agentTraces.enabled',
+  'agentInbox.enabled',
   'factory.enabled',
   'telemetry.enabled',
   'telemetry.noticeShown',
@@ -94,6 +95,8 @@ const BOOLEAN_SETTINGS = [
 ]
 const NUMBER_SETTINGS = [
   'rlmMaxDepth',
+  'agentInbox.successHoldMs',
+  'agentInbox.reminderIntervalMs',
   'compaction.reserveTokens',
   'compaction.keepRecentTokens',
   'autoRefine.turnInterval',
@@ -126,7 +129,6 @@ const STRING_ARRAY_SETTINGS = [
   'skills',
   'prompts',
   'themes',
-  'enabledModels',
   'allowedModels'
 ]
 const SETTING_CHOICES: Record<string, string[]> = {

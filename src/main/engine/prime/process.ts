@@ -42,6 +42,7 @@ import {
   thinkingLevel
 } from './normalize'
 import { asRecord, asRecords, PrimeCommandError, stringValue, type PrimeRecord } from './transport'
+import { internalQueueRows } from './queue-rows'
 import { forkPrimeSession, primeCreatePayload } from './sessions'
 import { PRIME_PROMPT_SOURCE_KEYS, primeRestartSelection, restartPrimeSession } from './restart'
 import { PrimeSpeedControl } from './speed'
@@ -625,6 +626,7 @@ export class PrimeEngineProcess extends Emitter<EngineHandleEvents> implements E
         cursor: this.cursor,
         steering: Array.isArray(actions.steering) ? actions.steering : [],
         followUp: Array.isArray(actions.followUps) ? actions.followUps : [],
+        internal: internalQueueRows(actions),
         isBashRunning: this.state.isBashRunning === true
       }
     })

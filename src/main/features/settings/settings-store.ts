@@ -1,4 +1,5 @@
 import type { JsonObject, ProjectTrustInfo, SetSettingArgs, SettingEnvOverride, SettingsScope, SettingsSnapshot, WriteRawSettingsArgs } from '@shared/api/settings'
+import { migrateLegacySettings } from '@shared/api/settings-schema'
 import { trustPreflight } from '../launch/trust'
 import { agentDir, globalSettingsPath, isIsolatedAgentDir, projectSettingsPath, SESSION_DIR_ENV } from './agent-dir'
 import { readJsonFile, replaceJsonFile, serializeJson, setAtPath, updateJsonFile } from './json-file'
@@ -46,15 +47,16 @@ function pathFor(scope: SettingsScope, cwd: string | null): string {
   return projectSettingsPath(cwd)
 }
 
+/** Writes move replaced keys first, as the Engine does whenever it saves a settings file. */
 export async function setSetting(override: string | null, args: SetSettingArgs): Promise<SettingsSnapshot> {
   if (args.path.length === 0) throw new Error('Empty setting path')
-  await updateJsonFile(pathFor(args.scope, args.cwd), override, (current) => setAtPath(current, args.path, args.value))
+  await updateJsonFile(pathFor(args.scope, args.cwd), override, (current) => setAtPath(migrateLegacySettings(current), args.path, args.value))
   return settingsSnapshot(override, args.cwd)
 }
 
 /** Apply several changes to one file in a single locked write. */
 export async function updateSettingsObject(override: string | null, scope: SettingsScope, cwd: string | null, mutate: (current: JsonObject) => JsonObject): Promise<void> {
-  await updateJsonFile(pathFor(scope, cwd), override, mutate)
+  await updateJsonFile(pathFor(scope, cwd), override, (current) => mutate(migrateLegacySettings(current)))
 }
 
 export function readScopeSettings(scope: SettingsScope, cwd: string | null): JsonObject {

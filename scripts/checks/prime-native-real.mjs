@@ -8,14 +8,15 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startFakeLlm, turn } from '../qa/lib/fake-llm.mjs'
 import { executableName } from '../qa/lib/platform.mjs'
+import { killTree } from '../qa/lib/processes.mjs'
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url))
 const repositoryRoot = path.resolve(scriptDirectory, '..', '..')
 const stagedBinary = path.join(
   repositoryRoot,
   '.engine-staging',
+  'bundled',
   'prime',
-  'release',
   executableName('prime-agent')
 )
 const binaryPath = path.resolve(process.argv[2] ?? stagedBinary)
@@ -427,6 +428,7 @@ try {
       }))
     )}`
   )
+  await mkdir(path.dirname(wireFixturePath), { recursive: true })
   await writeFile(wireFixturePath, redactFixture(fixture))
   assert.ok(
     firstMessages.data.messages.some(
@@ -510,8 +512,10 @@ try {
 } finally {
   socket?.destroy()
   if (daemon.exitCode === null) {
-    daemon.kill()
-    await once(daemon, 'exit').catch(() => {})
+    // The whole tree: killing the daemon alone leaves its workers and their kernels running.
+    const exited = once(daemon, 'exit').catch(() => {})
+    await killTree(daemon.pid)
+    await exited
   }
   await fakeLlm.close()
 

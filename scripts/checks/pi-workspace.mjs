@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
-import { delimiter, dirname, join, resolve } from 'node:path'
+import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path'
 import { cargoPath, engineLock, prepareSource } from '../engines/common.mjs'
 import { killTree } from '../qa/lib/processes.mjs'
 import { snapshotRealConfig } from '../qa/lib/real-guard.mjs'
@@ -38,13 +38,16 @@ try {
   const temporary = (await fixture.folder('temp')).replaceAll('\\', '/')
   // Windows runs test.sh in Git Bash with its POSIX tools first on PATH; elsewhere the system bash.
   const bash = process.platform === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : 'bash'
-  if (process.platform === 'win32') {
-    const pathName =
-      Object.keys(environment).find((name) => name.toLowerCase() === 'path') ?? 'PATH'
-    environment[pathName] = [join(dirname(dirname(bash)), 'usr', 'bin'), environment[pathName]]
-      .filter(Boolean)
-      .join(delimiter)
-  }
+  // The env tests' global setup runs the `cargo` on PATH; the daemon build below leaves it a no-op.
+  const cargo = cargoPath()
+  const pathName = Object.keys(environment).find((name) => name.toLowerCase() === 'path') ?? 'PATH'
+  environment[pathName] = [
+    process.platform === 'win32' ? join(dirname(dirname(bash)), 'usr', 'bin') : undefined,
+    isAbsolute(cargo) ? dirname(cargo) : undefined,
+    environment[pathName]
+  ]
+    .filter(Boolean)
+    .join(delimiter)
   Object.assign(environment, {
     HOME: home,
     USERPROFILE: home,

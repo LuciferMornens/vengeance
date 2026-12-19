@@ -211,7 +211,8 @@ export interface PiSdkSurface {
   VERSION: string
   /** `CURRENT_SESSION_VERSION` (header version of exported files). */
   CURRENT_SESSION_VERSION?: number
-  SessionManager: { open(path: string): SessionManagerLike }
+  /** `sessionDir`: where sessions branched from the file go (default: the default folder of the file's cwd). */
+  SessionManager: { open(path: string, sessionDir?: string): SessionManagerLike }
   /** Header + entries of a session file, tolerant of bad lines. */
   parseSessionEntries(content: string): Array<PiSessionHeader | SessionEntry>
   SettingsManager: {

@@ -153,13 +153,6 @@ const NO_RPC = [
     ui: { switch: true }
   },
   {
-    key: 'enableInstallTelemetry',
-    set: (app) => setSwitch(app, 'enableInstallTelemetry', false),
-    json: false,
-    engine: (s) => s.getEnableInstallTelemetry(),
-    ui: { switch: false }
-  },
-  {
     key: 'warnings.anthropicExtraUsage',
     set: (app) => setSwitch(app, 'warnings.anthropicExtraUsage', false),
     json: false,

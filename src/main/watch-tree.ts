@@ -1,5 +1,13 @@
 import { EventEmitter } from 'node:events'
-import { existsSync, lstatSync, readdirSync, watch, type FSWatcher, type WatchEventType } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  realpathSync,
+  watch,
+  type FSWatcher,
+  type WatchEventType
+} from 'node:fs'
 import { join, sep } from 'node:path'
 
 /** What a caller keeps of a folder-tree watch: Node's FSWatcher, or the Linux stand-in below. */
@@ -10,6 +18,22 @@ export interface TreeWatcher {
 
 /** `filename` is relative to the watched root (platform separators), null when the system does not say. */
 export type TreeListener = (event: WatchEventType, filename: string | null) => void
+
+/**
+ * `folder` with Windows' long names, for fs.watch. Under a folder written with 8.3 short names (as Windows writes %TEMP%
+ * for long user names: `C:\Users\RUNNER~1\...`), Node's libuv aborts the whole process at the first change, because it
+ * compares the changed file's long name with the folder as written. Electron's runtime reports such changes, but the
+ * checks run this code under Node. Links resolve as the watch resolves them; a folder whose long path cannot be read
+ * is watched as written.
+ */
+export function watchablePath(folder: string): string {
+  if (process.platform !== 'win32') return folder
+  try {
+    return realpathSync.native(folder)
+  } catch {
+    return folder
+  }
+}
 
 /**
  * fs.watch over a folder and its subfolders. Windows and macOS watch whole trees natively. Linux has no recursive
@@ -25,7 +49,7 @@ export function watchTree(
   listener: TreeListener
 ): TreeWatcher {
   if (process.platform !== 'linux') {
-    return watch(root, { recursive: true, persistent: false }, listener)
+    return watch(watchablePath(root), { recursive: true, persistent: false }, listener)
   }
   return new FolderTreeWatcher(root, descend, listener)
 }

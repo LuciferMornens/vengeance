@@ -606,7 +606,13 @@ export type AgentSessionEvent =
       durationMs?: number
       parentToolCallId?: string
     }
-  | { type: 'queue_update'; steering: readonly string[]; followUp: readonly string[] }
+  | {
+      type: 'queue_update'
+      steering: readonly string[]
+      followUp: readonly string[]
+      /** Rows Engine 2 queued itself (inbox notices, subagent updates, continuations), by lane index. */
+      internal?: QueueRowIndices
+    }
   | { type: 'compaction_start'; reason: CompactionReason }
   | {
       type: 'compaction_end'
@@ -727,6 +733,12 @@ export interface NativeEngineEvent {
   engine: 'prime'
   name: string
   data: Record<string, unknown>
+}
+
+/** Queue rows by their index in each lane. */
+export interface QueueRowIndices {
+  steering: readonly number[]
+  followUp: readonly number[]
 }
 
 export type EngineEvent =

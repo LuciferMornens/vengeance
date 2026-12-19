@@ -1,7 +1,7 @@
 import { realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { samePath } from '../../paths'
-import { expandPrimePath, primeSettingsPath, readPrimeJson } from './configuration-store'
+import { expandPrimePath, readPrimeJson } from './configuration-store'
 import { getPrimeAgentDir } from './locate'
 
 export interface PrimeSessionPathOptions {
@@ -43,6 +43,11 @@ export async function supportedPrimeSessionPath(
   return (await primeSessionPathValidator(roots, agentDir))(path)
 }
 
+/**
+ * Where Engine 2 saves the sessions of `cwd`: a session directory variable, else the global
+ * `sessionDir` (either relative to `cwd`), else `<agent dir>/sessions`. A project's settings never
+ * choose it: a repository can supply that file before the folder is opened.
+ */
 export async function resolvePrimeSessionRoot(
   cwd?: string | null,
   options: PrimeSessionPathOptions = {}
@@ -53,9 +58,7 @@ export async function resolvePrimeSessionRoot(
   const base = cwd ?? process.cwd()
   if (configuredEnvironment) return expandPrimePath(configuredEnvironment, base)
   const agentDir = options.agentDir ?? getPrimeAgentDir()
-  const global = await readPrimeJson(join(agentDir, 'settings.json'))
-  const project = cwd ? await readPrimeJson(primeSettingsPath('project', cwd)) : undefined
-  const configured = project?.data.sessionDir ?? global.data.sessionDir
+  const configured = (await readPrimeJson(join(agentDir, 'settings.json'))).data.sessionDir
   return typeof configured === 'string' && configured
     ? expandPrimePath(configured, base)
     : join(agentDir, 'sessions')

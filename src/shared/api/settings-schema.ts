@@ -3,6 +3,7 @@
  * Single source for the settings UI (rendering + search) and main-side validation of raw JSON.
  */
 
+import type { JsonObject } from './settings'
 import { TERMINAL_SETTINGS } from './settings-terminal'
 
 export type SettingsSectionId =
@@ -219,17 +220,6 @@ export const SETTINGS: SettingDef[] = [
     gui: true
   },
   {
-    key: 'showCacheMissNotices',
-    section: 'models',
-    group: 'Prompt caching',
-    label: 'Cache notices',
-    description:
-      'Show notices for significant cache misses, cache warming, ' +
-      'compaction usage and provider recovery.',
-    control: { kind: 'switch' },
-    default: false
-  },
-  {
     key: 'cacheWarming',
     section: 'models',
     group: 'Prompt caching',
@@ -248,6 +238,50 @@ export const SETTINGS: SettingDef[] = [
     },
     default: 'idle',
     globalOnly: true
+  },
+  {
+    key: 'notices.cacheMisses',
+    section: 'models',
+    group: 'Notices',
+    label: 'Cache misses',
+    description:
+      'Show a notice when a response re-bills a significant part of the prompt cache, ' +
+      'such as after a model switch or an idle gap.',
+    control: { kind: 'switch' },
+    default: false,
+    keywords: ['showCacheMissNotices', 'prompt cache']
+  },
+  {
+    key: 'notices.cacheWarming',
+    section: 'models',
+    group: 'Notices',
+    label: 'Cache warming costs',
+    description: 'Show the cost of cache warming requests.',
+    control: { kind: 'switch' },
+    default: false,
+    keywords: ['showCacheMissNotices', 'prompt cache']
+  },
+  {
+    key: 'notices.compactionCosts',
+    section: 'models',
+    group: 'Notices',
+    label: 'Compaction costs',
+    description: 'Show the cost of compactions and branch summaries.',
+    control: { kind: 'switch' },
+    default: false,
+    keywords: ['showCacheMissNotices']
+  },
+  {
+    key: 'notices.reasoningDrops',
+    section: 'models',
+    group: 'Notices',
+    label: 'Dropped reasoning',
+    description:
+      'Show a notice when a provider drops reasoning items from a request, ' +
+      'such as after a prefix mismatch or during recovery.',
+    control: { kind: 'switch' },
+    default: false,
+    keywords: ['showCacheMissNotices', 'thinking']
   },
 
   // ─── Agent behavior ───────────────────────────────────────────────────────
@@ -437,10 +471,11 @@ export const SETTINGS: SettingDef[] = [
     group: 'Tools',
     label: 'Codemode inline budget',
     description:
-      'Estimated tokens the codemode description may spend on tool declarations. ' +
-      '0 lists only namespaces.',
+      'Estimated tokens the codemode prompt section may spend on tool declarations. ' +
+      'Tools that do not fit are only named or listed by namespace, ' +
+      'and scripts look them up with api().',
     control: { kind: 'number', min: 0, unit: 'tokens', integer: true },
-    default: 3000
+    default: 0
   },
   {
     key: 'shellPath',
@@ -539,27 +574,16 @@ export const SETTINGS: SettingDef[] = [
   {
     key: 'warnings.anthropicExtraUsage',
     section: 'agent',
-    group: 'Warnings & telemetry',
+    group: 'Warnings & analytics',
     label: 'Anthropic extra-usage warning',
     description: 'Warn when subscription authentication may use paid extra usage.',
     control: { kind: 'switch' },
     default: true
   },
   {
-    key: 'enableInstallTelemetry',
-    section: 'agent',
-    group: 'Warnings & telemetry',
-    label: 'Install telemetry',
-    description:
-      'Anonymous install/update reporting and provider attribution headers. ' +
-      'Does not control update checks.',
-    control: { kind: 'switch' },
-    default: true
-  },
-  {
     key: 'enableAnalytics',
     section: 'agent',
-    group: 'Warnings & telemetry',
+    group: 'Warnings & analytics',
     label: 'Analytics',
     description: 'Opt in to analytics data sharing (experimental first-run setup only).',
     control: { kind: 'switch' },
@@ -568,7 +592,7 @@ export const SETTINGS: SettingDef[] = [
   {
     key: 'collapseChangelog',
     section: 'agent',
-    group: 'Warnings & telemetry',
+    group: 'Warnings & analytics',
     label: 'Condensed changelog',
     description: 'Show a condensed changelog after an engine update (terminal).',
     control: { kind: 'switch' },
@@ -707,5 +731,48 @@ export const SETTING_CONTAINERS = [
   'images',
   'terminal',
   'markdown',
+  'notices',
   'warnings'
 ]
+
+/**
+ * Keys pi replaced, with the keys it migrates each into whenever it loads a settings file
+ * (`SettingsManager.migrateSettings`). Until a write moves it, a legacy boolean stands in for every
+ * one of its keys the same file does not set.
+ */
+export const LEGACY_SETTINGS: Record<string, readonly string[]> = {
+  showCacheMissNotices: [
+    'notices.cacheMisses',
+    'notices.cacheWarming',
+    'notices.compactionCosts',
+    'notices.reasoningDrops'
+  ]
+}
+
+/** The value a file's legacy key gives `key` (only meaningful while the file does not set `key`). */
+export function legacySettingValue(data: JsonObject | undefined, key: string): boolean | undefined {
+  for (const [legacy, keys] of Object.entries(LEGACY_SETTINGS)) {
+    const value = data?.[legacy]
+    if (keys.includes(key) && typeof value === 'boolean') return value
+  }
+  return undefined
+}
+
+/** `data` as pi saves it after loading it: legacy booleans copied into the keys the file does not set, then removed. */
+export function migrateLegacySettings(data: JsonObject): JsonObject {
+  const next: JsonObject = { ...data }
+  for (const [legacy, keys] of Object.entries(LEGACY_SETTINGS)) {
+    if (!(legacy in next)) continue
+    const value = next[legacy]
+    delete next[legacy]
+    if (typeof value !== 'boolean') continue
+    for (const key of keys) {
+      const [parent, child] = key.split('.') as [string, string]
+      const container = next[parent]
+      const current: JsonObject =
+        container && typeof container === 'object' && !Array.isArray(container) ? container : {}
+      if (current[child] === undefined) next[parent] = { ...current, [child]: value }
+    }
+  }
+  return next
+}

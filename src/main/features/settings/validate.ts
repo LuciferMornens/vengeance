@@ -1,4 +1,4 @@
-import { INTERNAL_SETTING_KEYS, SETTING_CONTAINERS, SETTINGS, THINKING_LEVEL_OPTIONS, type SettingDef } from '@shared/api/settings-schema'
+import { INTERNAL_SETTING_KEYS, LEGACY_SETTINGS, SETTING_CONTAINERS, SETTINGS, THINKING_LEVEL_OPTIONS, type SettingDef } from '@shared/api/settings-schema'
 
 type SettingCustomEditor = Extract<SettingDef['control'], { kind: 'custom' }>['editor']
 import type { JsonObject, JsonValue, SettingsScope, ValidationIssue } from '@shared/api/settings'
@@ -104,7 +104,9 @@ export function validateSettings(data: JsonObject, scope: SettingsScope): Valida
     }
   }
   for (const key of Object.keys(data)) {
-    if (!TOP_LEVEL.has(key)) issues.push({ severity: 'info', key, message: `${key} is not a known engine setting; it will be preserved.` })
+    const replacements = Object.hasOwn(LEGACY_SETTINGS, key) ? LEGACY_SETTINGS[key] : undefined
+    if (replacements) issues.push({ severity: 'info', key, message: `${key} was replaced by ${replacements.join(', ')}. The Engine reads it for those this file does not set, and moves it when settings are next saved.` })
+    else if (!TOP_LEVEL.has(key)) issues.push({ severity: 'info', key, message: `${key} is not a known engine setting; it will be preserved.` })
   }
   return issues
 }

@@ -1,5 +1,5 @@
 diff --git a/crates/pa-cli/tests/acp_mode_e2e.rs b/crates/pa-cli/tests/acp_mode_e2e.rs
-index b1a098ff1..5074633ac 100644
+index c789a0986..36b7262c1 100644
 --- a/crates/pa-cli/tests/acp_mode_e2e.rs
 +++ b/crates/pa-cli/tests/acp_mode_e2e.rs
 @@ -16,7 +16,7 @@
@@ -71,8 +71,23 @@ index b1a098ff1..5074633ac 100644
 +        Self::spawn_command(&mut command, Some(home), socket)
      }
  
+     /// The daemon-attached lane whose worker's kernel runs the given
+@@ -111,11 +107,9 @@ impl AcpChild {
+         let home = tempfile::TempDir::new().unwrap();
+         let socket = home.path().join("daemon.sock");
+         std::fs::write(home.path().join("worker-script.json"), script.to_string()).unwrap();
+-        let child = daemon_attached_command(home.path(), &socket, args)
+-            .env("PRIME_AGENT_KERNEL_PYTHON", kernel_python)
+-            .spawn()
+-            .expect("binary present");
+-        Self::wrap(child, Some(home), socket)
++        let mut command = daemon_attached_command(home.path(), &socket, args);
++        command.env("PRIME_AGENT_KERNEL_PYTHON", kernel_python);
++        Self::spawn_command(&mut command, Some(home), socket)
+     }
+ 
      /// The daemon-attached lane whose `rlm.spawn` children are scripted:
-@@ -117,12 +113,11 @@ impl AcpChild {
+@@ -134,12 +128,11 @@ impl AcpChild {
          let child_script_path = home.path().join("child-script.json");
          std::fs::write(home.path().join("worker-script.json"), script.to_string()).unwrap();
          std::fs::write(&child_script_path, child_script.to_string()).unwrap();
@@ -89,7 +104,7 @@ index b1a098ff1..5074633ac 100644
      }
  
      fn send(&mut self, frame: &Value) {
-@@ -263,13 +258,36 @@ fn worker_descriptor(home: &std::path::Path) -> Value {
+@@ -280,13 +273,36 @@ fn worker_descriptor(home: &std::path::Path) -> Value {
  impl Drop for AcpChild {
      fn drop(&mut self) {
          let _ = self.child.kill();
@@ -133,7 +148,7 @@ index b1a098ff1..5074633ac 100644
              }
          }
      }
-@@ -284,6 +302,8 @@ fn initialize_params() -> Value {
+@@ -301,6 +317,8 @@ fn initialize_params() -> Value {
  }
  
  const TIMEOUT: Duration = Duration::from_mins(1);
@@ -142,7 +157,7 @@ index b1a098ff1..5074633ac 100644
  
  /// Assert a settled turn's stop reason, printing the whole response
  /// envelope on mismatch: an `internal_error`'s failure text (the
-@@ -1113,11 +1133,9 @@ fn acp_daemon_attached_default_session_persists_and_resumes() {
+@@ -1136,11 +1154,9 @@ fn acp_daemon_attached_default_session_persists_and_resumes() {
          json!({ "engine": "faux", "responses": ["The Nile.", "Everest."] }).to_string(),
      )
      .unwrap();
@@ -157,7 +172,7 @@ index b1a098ff1..5074633ac 100644
      let session_id = initialize_and_new_session(&mut first);
      assert_prompt_ends_turn(&mut first, &session_id, "Name a river.");
  
-@@ -1164,7 +1182,7 @@ fn acp_daemon_attached_default_session_persists_and_resumes() {
+@@ -1187,7 +1203,7 @@ fn acp_daemon_attached_default_session_persists_and_resumes() {
          .parent()
          .and_then(std::path::Path::parent)
          .expect("the agent dir holding the session dir");
@@ -166,7 +181,7 @@ index b1a098ff1..5074633ac 100644
          &home_path,
          &socket,
          &[
-@@ -1173,11 +1191,9 @@ fn acp_daemon_attached_default_session_persists_and_resumes() {
+@@ -1196,11 +1212,9 @@ fn acp_daemon_attached_default_session_persists_and_resumes() {
              "--resume",
              &format!("sessions/{file_name}"),
          ],
@@ -181,7 +196,57 @@ index b1a098ff1..5074633ac 100644
      let session_id = initialize_and_new_session(&mut second);
      assert_prompt_ends_turn(&mut second, &session_id, "Name a mountain.");
      let sessions = live_sessions(&socket);
-@@ -1672,19 +1688,84 @@ fn acp_daemon_attached_image_only_prompt_reaches_the_session() {
+@@ -1228,10 +1242,8 @@ fn acp_session_load_refused_by_a_busy_worker_keeps_the_startup_binding() {
+             .to_string(),
+     )
+     .unwrap();
+-    let child = daemon_attached_command(&home_path, &socket, &["--mode", "acp"])
+-        .spawn()
+-        .expect("binary present");
+-    let mut first = AcpChild::wrap(child, Some(home), socket.clone());
++    let mut command = daemon_attached_command(&home_path, &socket, &["--mode", "acp"]);
++    let mut first = AcpChild::spawn_command(&mut command, Some(home), socket.clone());
+     let session_id = initialize_and_new_session(&mut first);
+     let _ = first.request(
+         "session/prompt",
+@@ -1239,10 +1251,8 @@ fn acp_session_load_refused_by_a_busy_worker_keeps_the_startup_binding() {
+     );
+     first.wait_update("agent_message_chunk", TIMEOUT);
+ 
+-    let child = daemon_attached_command(&home_path, &socket, &["--mode", "acp"])
+-        .spawn()
+-        .expect("binary present");
+-    let mut second = AcpChild::wrap(child, None, socket);
++    let mut command = daemon_attached_command(&home_path, &socket, &["--mode", "acp"]);
++    let mut second = AcpChild::spawn_command(&mut command, None, socket);
+     let init = second.request("initialize", &initialize_params());
+     let _ = second.wait_response(init, TIMEOUT);
+     let load = second.request(
+@@ -1276,19 +1286,15 @@ fn acp_session_list_and_load_restore_a_saved_session_in_a_new_process() {
+         json!({ "engine": "faux", "responses": ["The Nile.", "Everest."] }).to_string(),
+     )
+     .unwrap();
+-    let child = daemon_attached_command(&home_path, &socket, &["--mode", "acp"])
+-        .spawn()
+-        .expect("binary present");
+-    let mut first = AcpChild::wrap(child, Some(home), socket.clone());
++    let mut command = daemon_attached_command(&home_path, &socket, &["--mode", "acp"]);
++    let mut first = AcpChild::spawn_command(&mut command, Some(home), socket.clone());
+     let session_id = initialize_and_new_session(&mut first);
+     assert_prompt_ends_turn(&mut first, &session_id, "Name a river.");
+     first.close_stdin();
+     assert!(first.child.wait().expect("the ACP child exits").success());
+ 
+-    let child = daemon_attached_command(&home_path, &socket, &["--mode", "acp"])
+-        .spawn()
+-        .expect("binary present");
+-    let mut second = AcpChild::wrap(child, None, socket);
++    let mut command = daemon_attached_command(&home_path, &socket, &["--mode", "acp"]);
++    let mut second = AcpChild::spawn_command(&mut command, None, socket);
+     let init = second.request("initialize", &initialize_params());
+     let (init_response, _) = second.wait_response(init, TIMEOUT);
+     let capabilities = &init_response["result"]["agentCapabilities"];
+@@ -1978,19 +1984,84 @@ fn acp_steering_reaches_the_running_turn_before_the_prompt_answers() {
  
  /// Stop the sandboxed supervisor a test spawned (the shared-daemon
  /// product behavior leaves it running; a test owns its sandbox).
@@ -279,7 +344,7 @@ index b1a098ff1..5074633ac 100644
  }
  
  #[test]
-@@ -2118,10 +2199,8 @@ fn spawn_with_compaction_settings(
+@@ -2462,10 +2533,8 @@ fn spawn_with_compaction_settings(
      .expect("write settings.json");
      let socket = home.path().join("daemon.sock");
      std::fs::write(home.path().join("worker-script.json"), script.to_string()).unwrap();
@@ -292,3 +357,58 @@ index b1a098ff1..5074633ac 100644
  }
  
  /// The compaction metas among a turn's updates (a ran compaction carries
+@@ -3005,7 +3074,8 @@ fn run_split_turn_bash_await_lane(settings: Option<Value>, wake_custom_type: &st
+         )
+         .unwrap();
+     }
+-    let child = daemon_attached_command(home.path(), &socket, &["--mode", "acp"])
++    let mut command = daemon_attached_command(home.path(), &socket, &["--mode", "acp"]);
++    command
+         .env("PRIME_AGENT_KERNEL_PYTHON", &kernel_python)
+         // Pin the agent dir inside the sandbox home: an ambient
+         // `PRIME_AGENT_CODING_AGENT_DIR` would otherwise point the daemon's
+@@ -3013,10 +3083,8 @@ fn run_split_turn_bash_await_lane(settings: Option<Value>, wake_custom_type: &st
+         .env(
+             "PRIME_AGENT_CODING_AGENT_DIR",
+             home.path().join(".prime/agent"),
+-        )
+-        .spawn()
+-        .expect("binary present");
+-    let mut client = AcpChild::wrap(child, Some(home), socket.clone());
++        );
++    let mut client = AcpChild::spawn_command(&mut command, Some(home), socket.clone());
+     let init = client.request("initialize", &initialize_params());
+     let _ = client.wait_response(init, TIMEOUT);
+     let session_id = new_session(&mut client);
+@@ -3658,7 +3726,8 @@ fn acp_rapid_thinking_text_toolcall_burst_preserves_all_streamed_bytes() {
+     )
+     .unwrap();
+ 
+-    let child = Command::new(env!("CARGO_BIN_EXE_prime-agent"))
++    let mut command = Command::new(env!("CARGO_BIN_EXE_prime-agent"));
++    command
+         .args([
+             "--mode",
+             "acp",
+@@ -3679,10 +3748,8 @@ fn acp_rapid_thinking_text_toolcall_burst_preserves_all_streamed_bytes() {
+         .current_dir(home.path())
+         .stdin(Stdio::piped())
+         .stdout(Stdio::piped())
+-        .stderr(Stdio::piped())
+-        .spawn()
+-        .expect("binary present");
+-    let mut client = AcpChild::wrap(child, Some(home), socket);
++        .stderr(Stdio::piped());
++    let mut client = AcpChild::spawn_command(&mut command, Some(home), socket);
+ 
+     let session_id = initialize_and_new_session(&mut client);
+     let prompt = client.request(
+@@ -4041,7 +4108,7 @@ fn acp_http_interception_headers_usage_and_semantic_edges_correlate() {
+     .stdin(Stdio::piped())
+     .stdout(Stdio::piped())
+     .stderr(Stdio::piped());
+-    let mut client = AcpChild::wrap(cmd.spawn().expect("binary present"), Some(home), socket);
++    let mut client = AcpChild::spawn_command(&mut cmd, Some(home), socket);
+     let session_id = initialize_and_new_session(&mut client);
+ 
+     // Turn 1

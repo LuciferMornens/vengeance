@@ -78,7 +78,7 @@ async function providerModels(apiKey) {
 async function nativeExecutable() {
   return realpath(
     process.env.VENGEANCE_PRIME_EXECUTABLE ||
-      join(ROOT, '.engine-staging', 'prime', 'release', executableName('prime-agent'))
+      join(ROOT, '.engine-staging', 'bundled', 'prime', executableName('prime-agent'))
   )
 }
 

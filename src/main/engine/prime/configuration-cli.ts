@@ -86,9 +86,10 @@ export async function startPrimeCommand(
     runs.delete(runId)
     context.broadcast?.('settings:process-done', { runId, ok: code === 0, code, error })
     if (code === 0) {
+      // Engine 2 loads no project's packages, so a change to one restarts nothing.
       context.broadcast?.('settings:changed', {
         area: changed,
-        ...(local && cwd ? { project: { cwd, trusted: true } } : {})
+        ...(local && cwd ? { project: { cwd, trusted: false } } : {})
       })
     }
   }

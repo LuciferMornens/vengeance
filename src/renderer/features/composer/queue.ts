@@ -1,5 +1,7 @@
 import type { ImageContent } from '@shared/engine-types'
 import { rpc } from '../../lib/engine'
+import { invoke } from '../../lib/ipc'
+import type { AgentState } from '../../store/agent-state'
 import { useAgents } from '../../store/agents'
 import type { ImageAttachment } from './drafts'
 
@@ -16,6 +18,30 @@ export interface QueuedMessage {
   text: string
   /** The draft attachments sent with the message, so they can return to the editor as they were. */
   images: ImageAttachment[]
+}
+
+type EngineQueue = AgentState['queue']
+
+/** The user's queued messages with their position in their lane: every row but those Engine 2 queued itself. */
+export function userQueueRows(
+  queue: EngineQueue | undefined
+): Array<{ kind: QueueKind; text: string; index: number }> {
+  if (!queue) return []
+  const rows = (kind: QueueKind) =>
+    queue[kind].flatMap((text, index) =>
+      queue.internal?.[kind].includes(index) ? [] : [{ kind, text, index }]
+    )
+  return [...rows('steering'), ...rows('followUp')]
+}
+
+/** How many rows Engine 2 queued itself: inbox notices, subagent updates and continuations it delivers on its own. */
+export function engineQueuedCount(queue: EngineQueue | undefined): number {
+  if (!queue?.internal) return 0
+  const { internal } = queue
+  return (['steering', 'followUp'] as const).reduce(
+    (count, kind) => count + internal[kind].filter((index) => index < queue[kind].length).length,
+    0
+  )
 }
 
 export function toImageContent(image: ImageAttachment): ImageContent {
@@ -117,11 +143,37 @@ function takeQueued(
   ]
 }
 
-/** Pull every queued message back out of the engine (text + images), e.g. to restore it into the editor. */
+/**
+ * Engine 2 takes out each of the user's rows, last first so earlier positions hold, and leaves the rows it queued
+ * itself, as its own terminal client does. A row the agent took meanwhile stays delivered.
+ */
+async function takePrimeRows(
+  agentId: string,
+  queue: EngineQueue
+): Promise<{ steering: string[]; followUp: string[] }> {
+  const taken: { steering: string[]; followUp: string[] } = { steering: [], followUp: [] }
+  for (const row of userQueueRows(queue).reverse()) {
+    const result = (await invoke('prime:command', agentId, 'mutate_queued_message', {
+      lane: row.kind,
+      index: row.index,
+      expectedText: row.text,
+      mutation: { type: 'delete' }
+    })) as { status?: string }
+    if (result.status === 'applied') taken[row.kind].unshift(row.text)
+  }
+  return taken
+}
+
+/** Pull the user's queued messages back out of the engine (text + images), e.g. to restore them into the editor. */
 export async function drainQueue(agentId: string): Promise<QueuedMessage[]> {
   // clearQueue flushes queue events, whose subscriber can discard the attachment records.
   const remembered = [...(sent.get(agentId) ?? [])]
-  return takeQueued(agentId, await useAgents.getState().clearQueue(agentId), remembered)
+  const agent = useAgents.getState().agents[agentId]
+  const taken =
+    agent?.info.engine === 'prime'
+      ? await takePrimeRows(agentId, agent.queue)
+      : await useAgents.getState().clearQueue(agentId)
+  return takeQueued(agentId, taken, remembered)
 }
 
 /**

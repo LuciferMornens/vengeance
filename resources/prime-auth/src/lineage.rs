@@ -252,7 +252,6 @@ fn delete(request: DeleteRequest) -> Result<Value> {
         bail!("The native child identity could not be verified");
     }
     let (ledger, edge) = matches.pop().expect("one verified ledger edge");
-    let usage = pa_daemon::session_usage::read_own_usage_summary(&path);
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     pa_core::platform::perms::set_private_mode(&mut options);
@@ -261,15 +260,7 @@ fn delete(request: DeleteRequest) -> Result<Value> {
     recovery.sync_all()?;
     drop(recovery);
     std::fs::remove_file(&path)?;
-    match usage.as_ref() {
-        Some(usage) => ledger.append_delete_with_usage(
-            &edge.child_id,
-            &edge.child,
-            RlmLedgerDeleteReason::User,
-            usage,
-        )?,
-        None => ledger.append_delete(&edge.child_id, &edge.child, RlmLedgerDeleteReason::User)?,
-    }
+    ledger.append_delete(&edge.child_id, &edge.child, RlmLedgerDeleteReason::User)?;
     Ok(json!({ "path": request.recovery_path }))
 }
 
@@ -323,6 +314,9 @@ mod tests {
                     child: fixture.child.to_string_lossy().into(),
                     depth: 1,
                     name: "Saved child".into(),
+                    factory: None,
+                    decision_child: false,
+                    refine_child: false,
                 })
                 .unwrap();
             fixture
@@ -480,6 +474,9 @@ mod tests {
                     child: path.to_string_lossy().into(),
                     depth: 1,
                     name: identifier,
+                    factory: None,
+                    decision_child: false,
+                    refine_child: false,
                 })
                 .unwrap();
         }
@@ -532,6 +529,9 @@ mod tests {
                 child: external.to_string_lossy().into(),
                 depth: 1,
                 name: "Unsupported".into(),
+                factory: None,
+                decision_child: false,
+                refine_child: false,
             })
             .unwrap();
         fixture

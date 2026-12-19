@@ -2,6 +2,7 @@ import { stat } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import type {
   JsonObject,
+  JsonValue,
   PackageInfo,
   PackageRunArgs,
   ResourceGroup,
@@ -20,6 +21,13 @@ import {
 import { getPrimeAgentDir, locatePrimeEngine } from './locate'
 
 const RESOURCE_TYPES = ['skills', 'prompts', 'themes'] as const
+/**
+ * Engine 2 activates the packages of the global settings only: a repository can supply its
+ * project's settings before the folder is opened. Packages listed there can only be removed.
+ */
+const PROJECT_PACKAGES_INACTIVE =
+  'Engine 2 does not load packages from a project’s settings. ' +
+  'Install the package globally instead.'
 
 function sourceOf(value: unknown): string | undefined {
   if (typeof value === 'string') return value
@@ -45,6 +53,38 @@ async function exists(path: string): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+function configuredPackages(settings: JsonObject | undefined): JsonValue[] {
+  return Array.isArray(settings?.packages) ? settings.packages : []
+}
+
+/** An object-form entry that filters out every resource type. */
+function disabledPackage(entry: JsonObject | undefined): boolean {
+  return (
+    !!entry && RESOURCE_TYPES.every((type) => Array.isArray(entry[type]) && !entry[type].length)
+  )
+}
+
+/** A package the project's settings list: Engine 2 never resolves or installs it. */
+function inactivePackage(entry: JsonValue): PackageInfo[] {
+  const source = sourceOf(entry)
+  if (!source) return []
+  const name = packageName(source)
+  return [
+    {
+      source,
+      scope: 'project',
+      kind: packageKind(source),
+      name,
+      displayName: name,
+      installed: false,
+      filtered: !!jsonObject(entry),
+      disabled: disabledPackage(jsonObject(entry)),
+      awaitingTrust: false,
+      resources: { extensions: 0, skills: 0, prompts: 0, themes: 0 }
+    }
+  ]
 }
 
 function resourceGroups(value: unknown): ResourceGroup[] {
@@ -130,30 +170,27 @@ export async function listPrimePackages(
     cwd ? readPrimeJson(primeSettingsPath('project', cwd)) : null
   ])
   if (global.error || project?.error) throw new Error(global.error || project?.error)
-  const hasPackages = [global, project].some(
-    (state) => Array.isArray(state?.data.packages) && state.data.packages.length > 0
-  )
-  if (!hasPackages) return []
+  const inactive = configuredPackages(project?.data).flatMap(inactivePackage)
+  const configured = configuredPackages(global.data)
+  if (configured.length === 0) return inactive
   const snapshot = await nativeResources(cwd, context)
   const packages: PackageInfo[] = []
   for (const entry of snapshot.packages) {
-    if (typeof entry.source !== 'string') continue
+    // Only the global settings' packages are active; the project's are listed from its file.
+    if (typeof entry.source !== 'string' || entry.scope === 'project') continue
     const source = entry.source
-    const scope = entry.scope === 'project' ? 'project' : 'user'
-    const settings = scope === 'project' ? project?.data : global.data
-    const configured = Array.isArray(settings?.packages) ? settings.packages : []
     const filter = jsonObject(configured.find((candidate) => sourceOf(candidate) === source))
     const installedPath = typeof entry.installedPath === 'string' ? entry.installedPath : undefined
     const metadata = installedPath ? await readPrimeJson(join(installedPath, 'package.json')) : null
     const name = typeof metadata?.data.name === 'string' ? metadata.data.name : packageName(source)
     const resources = { extensions: 0, skills: 0, prompts: 0, themes: 0 }
     for (const group of snapshot.groups) {
-      if (group.origin !== 'package' || group.source !== source || group.scope !== scope) continue
+      if (group.origin !== 'package' || group.source !== source || group.scope !== 'user') continue
       for (const item of group.items) if (item.enabled) resources[item.type] += 1
     }
     packages.push({
       source,
-      scope,
+      scope: 'user',
       kind: packageKind(source),
       name,
       displayName: name,
@@ -164,14 +201,12 @@ export async function listPrimePackages(
         typeof metadata?.data.description === 'string' ? metadata.data.description : undefined,
       homepage: typeof metadata?.data.homepage === 'string' ? metadata.data.homepage : undefined,
       filtered: entry.filtered === true,
-      disabled:
-        !!filter &&
-        RESOURCE_TYPES.every((type) => Array.isArray(filter[type]) && !filter[type].length),
+      disabled: disabledPackage(filter),
       awaitingTrust: false,
       resources
     })
   }
-  return packages
+  return [...packages, ...inactive]
 }
 
 export async function runPrimePackageAction(
@@ -183,19 +218,14 @@ export async function runPrimePackageAction(
     throw new Error('A package source cannot start with a command option.')
   if (args.action !== 'update-all' && !source) throw new Error('Choose a package source.')
   if (args.local && !args.cwd) throw new Error('Choose a workspace for a project package.')
+  if (args.local && args.action !== 'remove') throw new Error(PROJECT_PACKAGES_INACTIVE)
   if (args.action === 'update' && ['self', 'pi', 'prime-agent'].includes(source ?? '')) {
     throw new Error(ENGINE_UPDATE_MESSAGE)
   }
   const command = ['package', args.action === 'update-all' ? 'update' : args.action]
   if (source) command.push(source)
-  if (args.local && ['install', 'remove'].includes(args.action)) command.push('--local')
-  return startPrimeCommand(
-    command,
-    args.cwd,
-    context,
-    'packages',
-    args.local === true && ['install', 'remove'].includes(args.action)
-  )
+  if (args.local) command.push('--local')
+  return startPrimeCommand(command, args.cwd, context, 'packages', args.local === true)
 }
 
 export async function setPrimePackageEnabled(
@@ -204,8 +234,8 @@ export async function setPrimePackageEnabled(
   enabled: boolean,
   context: PrimeSettingsContext
 ): Promise<PackageInfo[]> {
-  const scope = packageRef.scope === 'project' ? 'project' : 'global'
-  await updatePrimeJson(primeSettingsPath(scope, cwd), (current) => {
+  if (packageRef.scope === 'project') throw new Error(PROJECT_PACKAGES_INACTIVE)
+  await updatePrimeJson(primeSettingsPath('global', cwd), (current) => {
     const packages = Array.isArray(current.packages) ? [...current.packages] : []
     const index = packages.findIndex((entry) => sourceOf(entry) === packageRef.source)
     if (index < 0) throw new Error('This package is no longer configured.')

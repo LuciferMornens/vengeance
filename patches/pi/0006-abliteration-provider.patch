@@ -1,15 +1,15 @@
 diff --git a/packages/ai/src/env-api-keys.ts b/packages/ai/src/env-api-keys.ts
-index 9e588ef..ce70238 100644
+index 72a521c..f31e6d9 100644
 --- a/packages/ai/src/env-api-keys.ts
 +++ b/packages/ai/src/env-api-keys.ts
-@@ -82,6 +82,7 @@ function getApiKeyEnvVars(provider: string): readonly string[] | undefined {
- 	}
+@@ -83,6 +83,7 @@ function getApiKeyEnvVars(provider: string): readonly string[] | undefined {
  
- 	const envMap: Record<string, string> = {
+ 	// Qwen Token Plan: the per-plan variable first, then the region variable both plans used to share.
+ 	const envMap: Record<string, string | readonly string[]> = {
 +		abliteration: "ABLIT_KEY",
  		"ant-ling": "ANT_LING_API_KEY",
- 		"qwen-token-plan": "QWEN_TOKEN_PLAN_API_KEY",
- 		"qwen-token-plan-cn": "QWEN_TOKEN_PLAN_CN_API_KEY",
+ 		"qwen-token-plan": ["QWEN_TOKEN_PLAN_TEAM_API_KEY", "QWEN_TOKEN_PLAN_API_KEY"],
+ 		"qwen-token-plan-cn": ["QWEN_TOKEN_PLAN_TEAM_CN_API_KEY", "QWEN_TOKEN_PLAN_CN_API_KEY"],
 diff --git a/packages/ai/src/providers/abliteration.ts b/packages/ai/src/providers/abliteration.ts
 new file mode 100644
 index 0000000..53e92d2
@@ -126,7 +126,7 @@ index 0000000..53e92d2
 +	});
 +}
 diff --git a/packages/ai/src/providers/all.ts b/packages/ai/src/providers/all.ts
-index ed872eb..fe96a16 100644
+index 2993391..1d328a5 100644
 --- a/packages/ai/src/providers/all.ts
 +++ b/packages/ai/src/providers/all.ts
 @@ -1,6 +1,11 @@
@@ -142,9 +142,9 @@ index ed872eb..fe96a16 100644
  import { amazonBedrockProvider } from "./amazon-bedrock.ts";
  import { antLingProvider } from "./ant-ling.ts";
  import { anthropicProvider } from "./anthropic.ts";
-@@ -48,6 +53,11 @@ import { zaiCodingCnProvider } from "./zai-coding-cn.ts";
+@@ -49,6 +54,11 @@ import { zaiCodingCnProvider } from "./zai-coding-cn.ts";
  
- export { radiusProvider };
+ export { googleAiUltraProvider, radiusProvider };
  
 +// Keep the content-addressed upstream catalog intact; qualify this provider separately.
 +const MODELS = { ...GENERATED_MODELS, abliteration: ABLITERATION_MODELS };
@@ -154,8 +154,8 @@ index ed872eb..fe96a16 100644
  /** Providers present in the generated catalog. `KnownProvider` additionally
   * includes purely dynamic providers (e.g. "radius") that have no static
   * catalog entry. */
-@@ -136,6 +146,7 @@ export function getAllBuiltinModels<TProvider extends BuiltinProvider>(provider:
- /** All built-in providers, freshly constructed. */
+@@ -140,6 +150,7 @@ export function getAllBuiltinModels<TProvider extends BuiltinProvider>(provider:
+  */
  export function builtinProviders(): Provider[] {
  	return [
 +		abliterationProvider(),
@@ -163,10 +163,10 @@ index ed872eb..fe96a16 100644
  		antLingProvider(),
  		anthropicProvider(),
 diff --git a/packages/ai/src/types.ts b/packages/ai/src/types.ts
-index 5aad0e8..b3fc9ca 100644
+index 279f0f8..ba4c2a7 100644
 --- a/packages/ai/src/types.ts
 +++ b/packages/ai/src/types.ts
-@@ -88,6 +88,7 @@ export type KnownClassifierApi =
+@@ -93,6 +93,7 @@ export type KnownClassifierApi =
  export type ClassifierApi = KnownClassifierApi | (string & {});
  
  export type KnownProvider =
@@ -240,7 +240,7 @@ index 0000000..21059f4
 +	});
 +});
 diff --git a/packages/coding-agent/src/core/model-resolver.ts b/packages/coding-agent/src/core/model-resolver.ts
-index 5b48308..2a932e7 100644
+index 9555673..31fa555 100644
 --- a/packages/coding-agent/src/core/model-resolver.ts
 +++ b/packages/coding-agent/src/core/model-resolver.ts
 @@ -60,6 +60,7 @@ export const defaultModelPerProvider: Partial<Record<KnownProvider, string>> = {

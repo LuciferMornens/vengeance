@@ -26,6 +26,7 @@ import { DisclosureAgentContext } from '../tools/disclosure'
 import { ActivityGroup } from './ActivityGroup'
 import { earlierMessages, EarlierHistoryContext, type EarlierHistory } from './earlier-history'
 import { SessionEmptyState } from './EmptyState'
+import { INBOX_NOTICE_TYPE } from './inbox-notice'
 import { TurnActions } from './MessageActions'
 import {
   AbortedNote,
@@ -36,6 +37,7 @@ import {
   CompactingNote,
   CompactionNote,
   CustomMessageCard,
+  InboxNoticeNote,
   RetriedNote,
   RetryFailedCard,
   retriesGaveUpOn,
@@ -99,7 +101,11 @@ const ItemView = memo(function ItemView({
     case 'branch':
       return <BranchSummaryNote message={item.message} />
     case 'custom':
-      return <CustomMessageCard message={item.message} />
+      return item.message.customType === INBOX_NOTICE_TYPE ? (
+        <InboxNoticeNote message={item.message} />
+      ) : (
+        <CustomMessageCard message={item.message} />
+      )
     case 'subagent-notices':
       return <SubagentUpdates agentId={agentId} notices={item.notices} groupKey={item.key} />
     case 'wake':
@@ -697,7 +703,8 @@ function AgentTranscript({ agentId }: { agentId: string }) {
   }, [lastUserKey, pin])
 
   if (!exists) return null
-  const empty = entries.length === 0 && !streaming && bashRuns.length === 0
+  // A refused first message leaves no row (Engine 2 records a message once it admits it), only its failure.
+  const empty = entries.length === 0 && !streaming && bashRuns.length === 0 && !turnError
   const lastSegment = tail[tail.length - 1]
   const showTail = !running && !streaming && settled.tail !== null && lastSegment?.kind === 'turn'
   const live = running || !!streaming

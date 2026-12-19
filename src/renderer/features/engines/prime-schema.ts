@@ -100,6 +100,37 @@ export const PRIME_TRACE_ACTIONS: readonly string[] = [
   'login'
 ]
 
+/**
+ * Settings Engine 2 reads only from the global file (pa-core settings/manager.rs): a project file
+ * cannot choose session storage, executables or catalogs, or account-wide choices, so the values it
+ * sets for these are ignored.
+ */
+export const PRIME_GLOBAL_ONLY_KEYS: ReadonlySet<string> = new Set([
+  'allowedModels',
+  'updateChannel',
+  'rlmMaxDepth',
+  'idleEvictionMinutes',
+  'sessionArchiveMaxAgeDays',
+  'sessionArchiveMaxSessions',
+  'sessionDir',
+  'shellPath',
+  'shellCommandPrefix',
+  'npmCommand',
+  'mcpCatalogSources',
+  'telemetry.noticeShown',
+  'onboardingShown',
+  'onboardingCompleted',
+  'agentInbox.enabled',
+  'agentInbox.successHoldMs',
+  'agentInbox.reminderIntervalMs'
+])
+
+/** Switches a project can only turn off: Engine 2 turns them on only while no file turns them off. */
+export const PRIME_PROJECT_OFF_ONLY_KEYS: ReadonlySet<string> = new Set([
+  'agentTraces.enabled',
+  'telemetry.enabled'
+])
+
 // Native queue and transport values use kebab-case, per pa-core/settings/types.rs.
 export const PRIME_SETTINGS_GROUPS: PrimeSettingsGroup[] = [
   {
@@ -126,11 +157,6 @@ export const PRIME_SETTINGS_GROUPS: PrimeSettingsGroup[] = [
         'Service tier',
         PRIME_SERVICE_TIERS.map(({ value, label }) => [value, label]),
         'Applied when the selected provider and model support this tier.'
-      ),
-      listField(
-        'enabledModels',
-        'Model cycling',
-        'Model references available when cycling models.'
       ),
       listField(
         'allowedModels',
@@ -180,6 +206,24 @@ export const PRIME_SETTINGS_GROUPS: PrimeSettingsGroup[] = [
         ['all', 'All messages'],
         ['one-at-a-time', 'One at a time']
       ]),
+      booleanField(
+        'agentInbox.enabled',
+        'Agent inbox',
+        'Collect finished background work and agent messages for the agent to read. ' +
+          'Off steers each notice into the conversation.'
+      ),
+      numberField(
+        'agentInbox.successHoldMs',
+        'Wait for more finished commands',
+        'How long the agent waits after successful background commands, so results come together.',
+        'ms'
+      ),
+      numberField(
+        'agentInbox.reminderIntervalMs',
+        'Unread inbox reminder',
+        'How often the agent is reminded of unread inbox messages. Zero turns the reminder off.',
+        'ms'
+      ),
       numberField(
         'rlmMaxDepth',
         'Maximum subagent depth',

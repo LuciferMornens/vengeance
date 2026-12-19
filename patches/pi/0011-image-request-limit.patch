@@ -178,7 +178,7 @@ index 0000000..86957c3
 +	});
 +});
 diff --git a/packages/coding-agent/docs/models.md b/packages/coding-agent/docs/models.md
-index 803458a..3ee9793 100644
+index 80062e3..dfdd178 100644
 --- a/packages/coding-agent/docs/models.md
 +++ b/packages/coding-agent/docs/models.md
 @@ -99,7 +99,7 @@ Use `inputLimits.images.resize` to control how Pi encodes new image attachments,

@@ -53,7 +53,6 @@ function isolatedEnvironment(fixture, home, temporary) {
     PRIME_AGENT_KERNEL_VENV: fixture.root.path('kernel-venv'),
     PI_OFFLINE: '1',
     PI_SKIP_VERSION_CHECK: '1',
-    PI_TELEMETRY: '0',
     DO_NOT_TRACK: '1'
   }
 }

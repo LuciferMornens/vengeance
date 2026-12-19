@@ -292,11 +292,12 @@ async function waitForHandleClose(application, agentId) {
 
 async function writeDormantHistory(fixture) {
   const piFolder = await fixture.root.folder('custom-pi-history')
-  const primeFolder = await fixture.root.folder('custom-prime-history')
+  // A repository's settings never choose Engine 2's storage: its custom global setting does.
+  const ignoredPrimeFolder = fixture.root.path('ignored-prime-history')
   const cwd = await fixture.root.folder('hidden-dormant-workspace', {
     'README.md': '# Hidden restored workspace\n',
     [join('.pi', 'settings.json')]: { sessionDir: piFolder },
-    [join('.prime', 'agent', 'settings.json')]: { sessionDir: primeFolder }
+    [join('.prime', 'agent', 'settings.json')]: { sessionDir: ignoredPrimeFolder }
   })
   const sessions = []
   for (const engine of ['pi', 'prime']) {
@@ -305,7 +306,7 @@ async function writeDormantHistory(fixture) {
     builder.user(`Continue ${name}`)
     builder.assistant('The saved project details remain available.')
     builder.name(name)
-    const path = await builder.write(engine === 'pi' ? piFolder : primeFolder)
+    const path = await builder.write(engine === 'pi' ? piFolder : fixture.sessionDirectory)
     sessions.push({ path, cwd, engine, name })
   }
   return { cwd, sessions }
@@ -716,6 +717,15 @@ try {
           'Dormant history stays dormant'
         )
       }
+      const primeListing = await application.invoke('sessions:list', {
+        cwd: dormant.cwd,
+        engine: 'prime'
+      })
+      assert.equal(
+        primeListing.sessionDir.toLowerCase(),
+        fixture.sessionDirectory.toLowerCase(),
+        'A project sessionDir does not choose Engine 2 storage'
+      )
       await application.page.getByRole('textbox', { name: 'Search sessions' }).fill('')
       await application.screenshot('workspace-scale-dormant-custom-renamed')
       application.assertNoErrors()

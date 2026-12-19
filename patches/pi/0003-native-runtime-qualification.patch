@@ -1,5 +1,5 @@
 diff --git a/packages/coding-agent/src/config.ts b/packages/coding-agent/src/config.ts
-index 2a22326..f831f9d 100644
+index fcac724..5cf90e3 100644
 --- a/packages/coding-agent/src/config.ts
 +++ b/packages/coding-agent/src/config.ts
 @@ -611,6 +611,8 @@ export const CONFIG_DIR_NAME: string = pkg.piConfig?.configDir || ".pi";
@@ -12,7 +12,7 @@ index 2a22326..f831f9d 100644
  // e.g., PI_CODING_AGENT_DIR or TAU_CODING_AGENT_DIR
  export const ENV_AGENT_DIR = `${APP_NAME.toUpperCase()}_CODING_AGENT_DIR`;
 diff --git a/packages/coding-agent/src/modes/interactive/components/config-selector.ts b/packages/coding-agent/src/modes/interactive/components/config-selector.ts
-index 913b511..f4c0101 100644
+index 6db6848..6aeb439 100644
 --- a/packages/coding-agent/src/modes/interactive/components/config-selector.ts
 +++ b/packages/coding-agent/src/modes/interactive/components/config-selector.ts
 @@ -2,7 +2,7 @@
@@ -24,7 +24,7 @@ index 913b511..f4c0101 100644
  import {
  	type Component,
  	Container,
-@@ -855,7 +855,7 @@ class ResourceList implements Component, Focusable {
+@@ -857,7 +857,7 @@ class ResourceList implements Component, Focusable {
  
  	private getPackageResourcePattern(item: ResourceItem): string {
  		const baseDir = item.metadata.baseDir ?? dirname(item.path);
@@ -34,7 +34,7 @@ index 913b511..f4c0101 100644
  }
  
 diff --git a/packages/coding-agent/src/modes/interactive/external-editor.ts b/packages/coding-agent/src/modes/interactive/external-editor.ts
-index c4a0def..e2a15fc 100644
+index ff0baa2..2de404d 100644
 --- a/packages/coding-agent/src/modes/interactive/external-editor.ts
 +++ b/packages/coding-agent/src/modes/interactive/external-editor.ts
 @@ -1,7 +1,8 @@
@@ -47,9 +47,9 @@ index c4a0def..e2a15fc 100644
  import { stripBom } from "../../utils/text.ts";
  
  export interface ExternalEditorOptions {
-@@ -16,7 +17,10 @@ export async function editInExternalEditor(options: ExternalEditorOptions): Prom
- 	const filePath = join(directory, "prompt.md");
- 	try {
+@@ -17,7 +18,10 @@ export async function editInExternalEditor(options: ExternalEditorOptions): Prom
+ 		directory = mkdtempSync(join(tmpdir(), "pi-editor-"));
+ 		const filePath = join(directory, "prompt.md");
  		writeFileSync(filePath, options.content, "utf-8");
 -		const [editor, ...editorArgs] = options.command.split(" ");
 +		const [editor, ...editorArgs] = parseCommandArgs(options.command);
@@ -59,7 +59,7 @@ index c4a0def..e2a15fc 100644
  		process.stdout.write(`Launching external editor: ${options.command}\nPi will resume when the editor exits.\n`);
  
  		// Do not use spawnSync here. On Windows, synchronous child_process calls can keep
-@@ -29,9 +33,8 @@ export async function editInExternalEditor(options: ExternalEditorOptions): Prom
+@@ -30,9 +34,8 @@ export async function editInExternalEditor(options: ExternalEditorOptions): Prom
  			// Windows rejects working directories over MAX_PATH, and WSL launches Windows
  			// editors (code, notepad.exe) from the cwd's \\wsl.localhost\... path (#11592).
  			// The cwd is intentionally not changed; failures are reported to the user instead.
@@ -71,10 +71,10 @@ index c4a0def..e2a15fc 100644
  			child.on("error", () => resolve(null));
  			child.on("close", (code, signal) => resolve(code ?? signal));
 diff --git a/packages/coding-agent/src/package-manager-cli.ts b/packages/coding-agent/src/package-manager-cli.ts
-index 4950977..fce2dbe 100644
+index 18cd969..af15011 100644
 --- a/packages/coding-agent/src/package-manager-cli.ts
 +++ b/packages/coding-agent/src/package-manager-cli.ts
-@@ -25,6 +25,7 @@ import {
+@@ -26,6 +26,7 @@ import {
  	getPackageDir,
  	getSelfUpdateCommand,
  	getSelfUpdateUnavailableInstruction,
@@ -82,7 +82,7 @@ index 4950977..fce2dbe 100644
  	makeConfiguredSelfUpdateCommand,
  	PACKAGE_NAME,
  	type SelfUpdateCommand,
-@@ -972,7 +973,11 @@ export async function handlePackageCommand(
+@@ -1067,7 +1068,11 @@ export async function handlePackageCommand(
  		return true;
  	}
  

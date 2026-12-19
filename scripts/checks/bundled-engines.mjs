@@ -31,7 +31,6 @@ try {
     PRIME_AGENT_CODING_AGENT_DIR: account,
     PRIME_AGENT_SESSION_DIR: sessions,
     PI_SKIP_VERSION_CHECK: '1',
-    PI_TELEMETRY: '0',
     DO_NOT_TRACK: '1',
     ELECTRON_RUN_AS_NODE: '1'
   })

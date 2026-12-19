@@ -60,7 +60,7 @@ try {
       '--',
       '--test-threads=1'
     ],
-    ['test', ...buildArguments, '--release', '-p', 'pa-core', '--test', 'compaction_http_abort'],
+    ['test', ...buildArguments, '--release', '-p', 'pa-core', '--test', 'compaction_transport'],
     [
       'clippy',
       ...buildArguments,

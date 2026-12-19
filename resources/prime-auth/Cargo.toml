@@ -12,19 +12,19 @@ tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
 
 [dependencies.pa-ai]
 git = "https://github.com/PrimeIntellect-ai/prime-agent"
-rev = "ea9d9602ec0938d9e454e8963107cd85af1565c6"
+rev = "821925f705ce9f20ac8a9d5a0ff1ec834d89d01c"
 
 [dependencies.pa-core]
 git = "https://github.com/PrimeIntellect-ai/prime-agent"
-rev = "ea9d9602ec0938d9e454e8963107cd85af1565c6"
+rev = "821925f705ce9f20ac8a9d5a0ff1ec834d89d01c"
 
 [dependencies.pa-daemon]
 git = "https://github.com/PrimeIntellect-ai/prime-agent"
-rev = "ea9d9602ec0938d9e454e8963107cd85af1565c6"
+rev = "821925f705ce9f20ac8a9d5a0ff1ec834d89d01c"
 
 [dependencies.pa-types]
 git = "https://github.com/PrimeIntellect-ai/prime-agent"
-rev = "ea9d9602ec0938d9e454e8963107cd85af1565c6"
+rev = "821925f705ce9f20ac8a9d5a0ff1ec834d89d01c"
 
 [profile.release]
 strip = true

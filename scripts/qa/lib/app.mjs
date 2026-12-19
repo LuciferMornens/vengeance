@@ -132,8 +132,7 @@ function buildEnv({ mode, agentDir, primeDir, userData, tempFolder, homeFolder, 
       PRIME_AGENT_CODING_AGENT_SESSION_DIR: join(primeDir, 'sessions'),
       PRIME_AGENT_KERNEL_VENV: join(primeDir, 'kernel-venv'),
       PI_OFFLINE: '1',
-      PI_SKIP_VERSION_CHECK: '1',
-      PI_TELEMETRY: '0'
+      PI_SKIP_VERSION_CHECK: '1'
     })
   }
   for (const [name, value] of Object.entries(extraEnv)) {
@@ -613,6 +612,26 @@ async function startApp(options, runRoot, initialPrimeProcesses) {
         READY_TIMEOUT_MS,
         'the engine to accept the prompt'
       )
+    },
+
+    /**
+     * Type `text`, press Enter, and wait until Engine 2 refuses it before recording it (images on a model that
+     * cannot read them). The run can start and end between two polls, so this waits for the refusal itself.
+     */
+    async sendRefused(text) {
+      if ((await agentState())?.turnError) throw new Error('A turn failure already shows')
+      const composer = await qa.composer()
+      await composer.fill(text)
+      await composer.press('Enter')
+      await waitUntil(
+        async () => {
+          const state = await agentState()
+          return state?.turnError && state.phase === 'idle'
+        },
+        READY_TIMEOUT_MS,
+        'the engine to refuse the prompt'
+      )
+      await qa.waitForSettle()
     },
 
     /** Wait for the active agent to idle, its composer to stop running and events to stop. */

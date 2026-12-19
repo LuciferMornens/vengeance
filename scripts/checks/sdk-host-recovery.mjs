@@ -20,6 +20,8 @@ const tempRoot = await mkdtemp(join(tmpdir(), 'vengeance-sdk-host-'))
 const agentDir = join(tempRoot, 'agent')
 const previousOffline = process.env.PI_OFFLINE
 process.env.PI_OFFLINE = '1'
+// The client runs from the temp folder, where the staged engines are not beside it.
+process.env.VENGEANCE_BUNDLED_ENGINES ??= join(root, '.engine-staging', 'bundled')
 let client
 
 /** Node processes this check started that run the host bundle (it never touches anything else). */

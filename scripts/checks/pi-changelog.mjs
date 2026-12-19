@@ -33,7 +33,6 @@ try {
     PI_CODING_AGENT_SESSION_DIR: await fixture.folder('sessions'),
     PI_OFFLINE: '1',
     PI_SKIP_VERSION_CHECK: '1',
-    PI_TELEMETRY: '0',
     DO_NOT_TRACK: '1'
   })
   child = spawn(

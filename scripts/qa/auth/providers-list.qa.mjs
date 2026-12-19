@@ -158,8 +158,8 @@ await runSuite(
       assert.deepEqual(problems, [])
     })
 
-    // auth-9: "openai" and "openai-codex" are titled with the engine names ("OpenAI" and "OpenAI
-    // Codex (legacy)"), not the OAuth names' shared prefix "OpenAI".
+    // auth-9: "openai" and "openai-codex" have distinct titles ("OpenAI" or "ChatGPT", and
+    // "ChatGPT · Codex"), not the OAuth names' shared prefix "OpenAI".
     await soft.step('provider names on the page are unique', async () => {
       const titles = await page
         .locator('[id^="setting-provider."]')

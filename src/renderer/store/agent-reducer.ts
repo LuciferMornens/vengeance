@@ -13,6 +13,7 @@ import {
   type BashExecutionMessage,
   type EngineEvent,
   type ExtensionUIDialogRequest,
+  type QueueRowIndices,
   type RpcExtensionUIRequest,
   type RpcSessionState,
   type ToolCall,
@@ -221,6 +222,17 @@ export function hydrateMessages(
   return { entries, tools: settled ? interruptOpenTools(tools) : tools }
 }
 
+/** Engine 2's marks of the queue rows it queued itself, as its native snapshot carries them. */
+function queueRows(value: unknown): QueueRowIndices | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const rows = value as Record<string, unknown>
+  const lane = (indices: unknown) =>
+    Array.isArray(indices)
+      ? indices.filter((index): index is number => Number.isInteger(index) && index >= 0)
+      : []
+  return { steering: lane(rows.steering), followUp: lane(rows.followUp) }
+}
+
 function applyNativeSnapshot(state: AgentState, data: Record<string, unknown>): AgentState {
   if (!Array.isArray(data.messages) || typeof data.state !== 'object' || !data.state) return state
   // The native adapter normalizes this IPC envelope to the common message and session contracts.
@@ -262,6 +274,7 @@ function applyNativeSnapshot(state: AgentState, data: Record<string, unknown>): 
   const followUp = Array.isArray(data.followUp)
     ? data.followUp.filter((item): item is string => typeof item === 'string')
     : []
+  const internal = queueRows(data.internal)
   return {
     ...state,
     snapshotRevision: state.snapshotRevision + 1,
@@ -283,7 +296,7 @@ function applyNativeSnapshot(state: AgentState, data: Record<string, unknown>): 
     phase: busy ? 'running' : 'idle',
     turnActive: session.isStreaming,
     streaming: null,
-    queue: { steering, followUp },
+    queue: { steering, followUp, internal },
     bash:
       data.isBashRunning === true
         ? Object.fromEntries(Object.entries(state.bash).filter(([, run]) => run.running))
@@ -693,7 +706,14 @@ export function reduceAgentEvent(state: AgentState, event: EngineEvent): AgentSt
         })
       }
     case 'queue_update':
-      return { ...s, queue: { steering: [...event.steering], followUp: [...event.followUp] } }
+      return {
+        ...s,
+        queue: {
+          steering: [...event.steering],
+          followUp: [...event.followUp],
+          internal: event.internal
+        }
+      }
     case 'compaction_start':
       return { ...s, compaction: { reason: event.reason, startedAt: Date.now() } }
     case 'compaction_end': {

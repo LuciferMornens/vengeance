@@ -5,6 +5,7 @@ import type {
   ToolResultPayload
 } from '@shared/engine-types'
 import { normalizeMessage, normalizeUsage, sanitizeNativeModels } from './normalize'
+import { internalQueueRows, onlyInboxNoticesQueued } from './queue-rows'
 import { asRecord, stringValue, type PrimeRecord } from './transport'
 
 interface ToolMetadata {
@@ -34,6 +35,8 @@ export class PrimeEventAdapter {
   private readonly tools = new Map<string, ToolMetadata>()
   private aborted = false
   private busy = false
+  /** Whether an agent run is open: the daemon closes every `agent_start` with an `agent_end` before it settles. */
+  private runOpen = false
 
   constructor(private readonly emit: (event: EngineEvent) => void) {}
 
@@ -44,6 +47,7 @@ export class PrimeEventAdapter {
   restore(state: PrimeRecord, messages: unknown[]): void {
     this.busy =
       state.isStreaming === true || state.isCompacting === true || state.isBashRunning === true
+    this.runOpen = state.isStreaming === true
     this.aborted = false
     this.tools.clear()
     const last = messages.findLast((value) => asRecord(value).role === 'assistant')
@@ -76,6 +80,7 @@ export class PrimeEventAdapter {
       return
     }
     if (type === 'agent_end') {
+      this.runOpen = false
       this.emit({
         type: 'agent_end',
         messages: Array.isArray(event.messages) ? event.messages.map(normalizeMessage) : [],
@@ -88,9 +93,14 @@ export class PrimeEventAdapter {
       this.emit({
         type: 'queue_update',
         steering: stringArray(actions.steering),
-        followUp: stringArray(actions.followUps ?? actions.followUp)
+        followUp: stringArray(actions.followUps ?? actions.followUp),
+        internal: internalQueueRows(actions)
       })
-      if (!actions.active && !actions.queuedCount && this.busy) this.settle()
+      // A turn from a prompt sent while idle has no active action, so a queue edit during its run
+      // reads like the settle that follows its `agent_end`.
+      if (!actions.active && !this.runOpen && onlyInboxNoticesQueued(actions) && this.busy) {
+        this.settle()
+      }
     } else if (type === 'compaction_start' || type === 'compaction_end') {
       const reason =
         event.reason === 'overflow' || event.reason === 'threshold' ? event.reason : 'manual'
@@ -107,6 +117,7 @@ export class PrimeEventAdapter {
     } else if (COMMON_EVENTS.has(type)) {
       if (type === 'agent_start') {
         this.busy = true
+        this.runOpen = true
         this.aborted = false
       }
       // These native event names share their documented common wire payloads.

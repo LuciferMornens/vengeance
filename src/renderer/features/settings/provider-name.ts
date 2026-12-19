@@ -18,7 +18,7 @@ const PROVIDER_WORDS: Record<string, string> = {
 
 /** The built-in provider behind Sign in with ChatGPT (also OpenAI API keys). */
 export const CHATGPT_PROVIDER = 'openai'
-/** The Engine's legacy ChatGPT sign-in through Codex's client ("OpenAI Codex (legacy)"). */
+/** The Engine's legacy ChatGPT sign-in through Codex's client ("OpenAI Codex"). */
 export const CODEX_PROVIDER = 'openai-codex'
 
 type NamedProvider = Pick<ProviderInfo, 'id' | 'name' | 'stored'> & {

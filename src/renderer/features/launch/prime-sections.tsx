@@ -1,9 +1,7 @@
-import { useEffect, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import type { PrimeAutonomousConfig, PrimeLaunchOptions } from '@shared/api/launch'
 import { Button, Input, SegmentedControl, Textarea } from '../../ui'
-import { settingsInvokeForFolder } from '../settings/ipc'
-import { Group, PathList, Row, TagInput, type TagSuggestion } from './parts'
+import { Group, PathList, Row } from './parts'
 import type { SectionProps } from './sections'
 
 function updatePrime({ draft, patch }: SectionProps, change: Partial<PrimeLaunchOptions>): void {
@@ -113,46 +111,6 @@ export function PrimePromptSection(props: SectionProps) {
         )}
       </Group>
     </>
-  )
-}
-
-const MODEL_SUGGESTION_LIMIT = 12
-
-export function PrimeModelsSection(props: SectionProps) {
-  const [suggestions, setSuggestions] = useState<TagSuggestion[]>([])
-  useEffect(() => {
-    let active = true
-    void settingsInvokeForFolder('prime', props.cwd, 'settings:catalog')
-      .then((catalog) => {
-        if (!active) return
-        setSuggestions(
-          catalog.models.slice(0, MODEL_SUGGESTION_LIMIT).map((model) => ({
-            value: `${model.provider}/${model.id}`,
-            description: model.name
-          }))
-        )
-      })
-      .catch(() => undefined)
-    return () => {
-      active = false
-    }
-  }, [props.cwd])
-
-  return (
-    <Group
-      title="Model scope"
-      description="Models available for startup and cycling. Use provider/model references or wildcard patterns."
-    >
-      <div className="p-3">
-        <TagInput
-          aria-label="Model scope"
-          values={props.draft.prime?.models ?? []}
-          onChange={(models) => updatePrime(props, { models })}
-          placeholder="provider/model or provider/*"
-          suggestions={suggestions}
-        />
-      </div>
-    </Group>
   )
 }
 

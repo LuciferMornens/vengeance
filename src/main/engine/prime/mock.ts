@@ -75,7 +75,6 @@ export class PrimeMockEngineProcess extends MockEngineProcess {
   private readonly nativeMessages: AgentMessage[] = []
   /** The session's requested service tier; the active tier is this clamped to the model. */
   private serviceTier = 'default'
-  private scopedModels: unknown[] = []
   private maxDepth = DEFAULT_RLM_MAX_DEPTH
   private goal: NativeRecord = {
     active: false,
@@ -296,12 +295,6 @@ export class PrimeMockEngineProcess extends MockEngineProcess {
         this.publishNative('service_tier_changed', { serviceTier })
         return { serviceTier }
       }
-      case 'set_scoped_models':
-        if (!Array.isArray(payload.scopedModels)) {
-          throw new Error('set_scoped_models requires a scopedModels array')
-        }
-        this.scopedModels = structuredClone(payload.scopedModels)
-        return { scopedModels: this.scopedModels }
       case 'heartbeat_get':
         return { heartbeat: this.activeHeartbeat() }
       case 'heartbeats_list':
@@ -687,7 +680,6 @@ export class PrimeMockEngineProcess extends MockEngineProcess {
       serviceTierOptions: await this.speedCapabilities(),
       availableThinkingLevels: ['off', 'minimal', 'low', 'medium', 'high'],
       goal: this.goal,
-      scopedModels: this.scopedModels,
       activeToolNames: MOCK_TOOLS.filter((tool) => tool.exposure === 'direct').map(
         (tool) => tool.name
       ),

@@ -99,8 +99,7 @@ export async function launchRaw({
       PRIME_AGENT_CODING_AGENT_SESSION_DIR: join(primeDir, 'sessions'),
       PRIME_AGENT_KERNEL_VENV: join(primeDir, 'kernel-venv'),
       PI_OFFLINE: '1',
-      PI_SKIP_VERSION_CHECK: '1',
-      PI_TELEMETRY: '0'
+      PI_SKIP_VERSION_CHECK: '1'
     })
   }
   for (const [name, value] of Object.entries(extraEnv)) {

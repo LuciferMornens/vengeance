@@ -117,7 +117,7 @@ async function wheelIdentity(executable) {
   assert.equal(manifest.wheels.length, 1)
   const wheel = manifest.wheels[0]
   assert.equal(wheel.distribution, 'cryptography')
-  assert.equal(wheel.version, '50.0.2')
+  assert.equal(wheel.version, '51.0.1')
   assert.equal(basename(wheel.file), wheel.file, 'The wheel filename stays inside its payload')
   assert.match(wheel.sha256, /^[a-f0-9]{64}$/)
   const path = await realpath(join(directory, wheel.file))

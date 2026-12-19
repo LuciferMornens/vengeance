@@ -501,7 +501,7 @@ async function runNative({
 }) {
   const executablePath = resolve(
     process.env.VENGEANCE_PRIME_EXECUTABLE ??
-      join(repositoryRoot, '.engine-staging', 'prime', 'release', executableName('prime-agent'))
+      join(repositoryRoot, '.engine-staging', 'bundled', 'prime', executableName('prime-agent'))
   )
   const environment = {
     PRIME_AGENT_SESSION_DIR: join(temporaryRoot, 'sessions'),
@@ -638,7 +638,7 @@ async function runManagerRestart({ EngineManager, connectPrimeDaemon, probePrime
   )
   const executablePath = resolve(
     process.env.VENGEANCE_PRIME_EXECUTABLE ??
-      join(repositoryRoot, '.engine-staging', 'prime', 'release', executableName('prime-agent'))
+      join(repositoryRoot, '.engine-staging', 'bundled', 'prime', executableName('prime-agent'))
   )
   const environment = {
     PRIME_AGENT_SESSION_DIR: join(temporaryRoot, 'managed-sessions'),

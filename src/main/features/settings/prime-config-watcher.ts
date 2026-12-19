@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import type { SettingsChangeArea, SettingsEventMap } from '@shared/api/settings'
 import { primeProjectDir } from '../../engine/prime/configuration-store'
 import { getPrimeAgentDir } from '../../engine/prime/locate'
-import { watchTree, type TreeWatcher } from '../../watch-tree'
+import { watchablePath, watchTree, type TreeWatcher } from '../../watch-tree'
 import { authSignature, isResourceFolder } from './config-areas'
 
 const WATCH_RETRY_MS = 2_000
@@ -194,7 +194,7 @@ export class PrimeConfigWatcher {
       const watcher =
         directory === root.path && !root.workspaceRoot
           ? watchTree(directory, watchedFolder, listener)
-          : watch(directory, { persistent: false }, listener)
+          : watch(watchablePath(directory), { persistent: false }, listener)
       root.watcher = watcher
       watcher.on('error', () => {
         watcher.close()

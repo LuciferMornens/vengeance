@@ -270,7 +270,6 @@ await check(
       themes: null,
       enableSkillCommands: null,
       enableBuiltinSkills: null,
-      enabledModels: null,
       allowedModels: null,
       sessionDir: null,
       requestTiming: null,
@@ -300,9 +299,13 @@ await check(
     projects.set('prime:offscreen', { shellCommandPrefix: 'one' })
     changed('prime', 'offscreen')
     await settle()
+    assert.equal(notices.length, 0, 'a project value Engine 2 ignores offers no restart')
+    projects.set('prime:offscreen', { shellCommandPrefix: 'one', subagentDefaultModel: 'one' })
+    changed('prime', 'offscreen')
+    await settle()
     assert.equal(notices.length, 1, 'startup edit in offscreen open folder offers restart')
     assert.match(notices[0]!.id!, /prime/)
-    projects.set('prime:active', { shellCommandPrefix: 'two' })
+    projects.set('prime:active', { subagentDefaultModel: 'two' })
     changed('prime', 'active')
     await settle()
     assert.equal(notices.length, 2)
@@ -313,7 +316,7 @@ await check(
     changed('prime', 'offscreen')
     await settle()
     invalid.delete('prime:offscreen')
-    projects.set('prime:offscreen', { shellCommandPrefix: 'one' })
+    projects.set('prime:offscreen', { shellCommandPrefix: 'one', subagentDefaultModel: 'one' })
     changed('prime', 'offscreen')
     await settle()
     assert.equal(notices.length, 2, 'invalid JSON keeps the last valid comparison baseline')
@@ -343,7 +346,7 @@ await check(
     assert.ok(reads.length - beforeBurst <= 2, 'notifications share a read and one follow-up')
 
     await api.useAgents.getState().disposeAgent(offscreen)
-    projects.set('prime:offscreen', { shellCommandPrefix: 'closed' })
+    projects.set('prime:offscreen', { subagentDefaultModel: 'closed' })
     changed('prime', 'offscreen')
     await settle()
     assert.equal(notices.length, 4, 'closed inactive folder releases its baseline')
@@ -356,7 +359,7 @@ await check(
     changed('prime', 'ACTIVE')
     await settle()
     assert.equal(notices.length, 4, 'Windows path aliases compare the same project')
-    projects.set('prime:active', { shellCommandPrefix: 'three' })
+    projects.set('prime:active', { subagentDefaultModel: 'three' })
     changed('prime', 'ACTIVE')
     await settle()
     assert.equal(notices.length, 5, 'path aliases still detect a real startup change')

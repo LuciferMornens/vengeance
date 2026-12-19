@@ -49,21 +49,19 @@ await runSuite(
         assert.ok(oauthTitles.has(title), `${title} is an OAuth provider`)
     })
 
-    // auth-4: onboarding features current providers (`openai`, "Sign in with ChatGPT"), never one
-    // the engine marks as legacy ("OpenAI Codex (legacy)").
+    // auth-4: onboarding features current providers (`openai`, "Sign in with ChatGPT"), never the
+    // Engine's legacy Codex sign-in (`openai-codex`), which its name no longer marks.
     await soft.step('provider step: no legacy provider among the sign-in cards', async () => {
-      const legacy = catalog.providers.filter((p) => p.oauth && /legacy/i.test(p.name))
-      assert.ok(legacy.length > 0, 'the engine marks a provider as legacy')
+      const legacy = catalog.providers.find((p) => p.id === 'openai-codex')
+      assert.ok(legacy?.oauth, 'the engine keeps its Codex sign-in')
       const subtitles = await page
         .locator('button:has(svg.lucide-shield-check)')
         .evaluateAll((buttons) => buttons.map((button) => button.innerText.replace(/\s+/g, ' ')))
-      for (const provider of legacy) {
-        const plan = provider.oauth.name.match(/\((.*)\)/)?.[1] ?? provider.oauth.name
-        assert.ok(
-          !subtitles.some((text) => text.includes(plan)),
-          `${provider.id} ("${provider.name}") is featured as: ${subtitles.join(' | ')}`
-        )
-      }
+      const plan = legacy.oauth.name.match(/\((.*)\)/)?.[1] ?? legacy.oauth.name
+      assert.ok(
+        !subtitles.some((text) => text.includes(plan)),
+        `${legacy.id} ("${legacy.name}") is featured as: ${subtitles.join(' | ')}`
+      )
     })
 
     await step(

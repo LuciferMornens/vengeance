@@ -339,7 +339,7 @@ try {
             }
             send({
               type: 'ready', protocol: 1,
-              revision: 'ea9d9602ec0938d9e454e8963107cd85af1565c6',
+              revision: '821925f705ce9f20ac8a9d5a0ff1ec834d89d01c',
               providers: ['openai-codex', 'prime-inference', 'prime-agent-traces', 'anthropic'],
               mcp: true
             })

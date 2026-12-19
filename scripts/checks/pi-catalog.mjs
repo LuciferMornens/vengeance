@@ -80,6 +80,7 @@ assert.equal(audn.compat.supportsDeveloperRole, false)
 
 const silkcompute = {
   'kimi-k3.1-pro-uncensored': [['text', 'image'], 131_072, [5, 15, 0.5]],
+  'deepseek-v4.1-flash-1214-uncensored': [['text', 'image'], 131_072, [0.24, 0.9, 0.038]],
   'deepseek-v4.1-flash-1017-uncensored': [['text', 'image'], 131_072, [0.26, 0.9, 0.06]],
   'glm-5.3-uncensored': [['text'], 131_072, [2, 4, 0.3]],
   'glm-5.3-flash-uncensored': [['text', 'image'], 131_072, [0.24, 1, 0.06]],

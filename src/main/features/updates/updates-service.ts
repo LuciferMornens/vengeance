@@ -17,6 +17,7 @@ import type { AppPersistedState } from '@shared/api/app'
 import { appState } from '../../app-state'
 import { env } from '../../env'
 import { runGit } from '../../git'
+import { watchablePath } from '../../watch-tree'
 import { locateEngine, type EngineLocation } from '../../engine/locate'
 import { ENGINE_UPDATE_MESSAGE } from '../../engine/bundled'
 import type { EngineManager } from '../../engine/manager'
@@ -56,10 +57,15 @@ function prefs(): UpdatesPrefs {
   return appState.getPrefs().features.updates ?? {}
 }
 
+/** `PI_OFFLINE` turns offline mode on as the engines read it: `1`, `true`, `yes` or `on`, in any case. */
+function offlineByEnvironment(): boolean {
+  return ['1', 'true', 'yes', 'on'].includes(process.env.PI_OFFLINE?.trim().toLowerCase() ?? '')
+}
+
 /** Why checks must not touch the network right now, or null when online. */
 export function updatesOfflineReason(): OfflineReason | null {
   if (prefs().offline) return 'setting'
-  if (process.env.PI_OFFLINE || process.env.PRIME_AGENT_OFFLINE) return 'environment'
+  if (offlineByEnvironment()) return 'environment'
   return net.isOnline() ? null : 'network'
 }
 
@@ -238,11 +244,15 @@ export class UpdatesService {
     const root = location.managedInstallRoot
     if (!root || !existsSync(root)) return
     try {
-      this.versionWatcher = watch(root, { persistent: false }, (_event, filename) => {
-        if (filename !== 'current-version') return
-        if (this.versionDebounce) clearTimeout(this.versionDebounce)
-        this.versionDebounce = setTimeout(() => void this.onVersionFileChanged(), 600)
-      })
+      this.versionWatcher = watch(
+        watchablePath(root),
+        { persistent: false },
+        (_event, filename) => {
+          if (filename !== 'current-version') return
+          if (this.versionDebounce) clearTimeout(this.versionDebounce)
+          this.versionDebounce = setTimeout(() => void this.onVersionFileChanged(), 600)
+        }
+      )
       this.versionWatcher.on('error', () => this.versionWatcher?.close())
     } catch {
       this.versionWatcher = null

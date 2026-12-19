@@ -16,7 +16,6 @@ import {
   jsonObject,
   jsonStrings,
   maskPrimeSecrets,
-  mergePrimeSettings,
   primeSettingsPath,
   readPrimeJson,
   restorePrimeSecrets,
@@ -25,16 +24,16 @@ import {
 
 const MILLISECONDS_PER_SECOND = 1_000
 const SERVER_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/
+/**
+ * Engine 2 starts the servers of the global settings only: a repository can supply its project's
+ * settings before the folder is opened. Entries there stay removable.
+ */
+const GLOBAL_SERVERS_ONLY = 'Engine 2 loads MCP servers from global settings only.'
 
-function serverInfo(
-  name: string,
-  value: JsonObject,
-  scope: SettingsScope,
-  source: string
-): McpServerInfo {
+function serverInfo(name: string, value: JsonObject, source: string): McpServerInfo {
   return {
     name,
-    scope,
+    scope: 'global',
     source,
     enabled: value.enabled !== false,
     exposure: 'direct',
@@ -54,36 +53,20 @@ function serverInfo(
 
 export async function primeMcpOverview(cwd: string | null): Promise<McpOverview> {
   const global = await readPrimeJson(primeSettingsPath('global', cwd))
-  const project = cwd ? await readPrimeJson(primeSettingsPath('project', cwd)) : null
-  const servers = new Map<string, McpServerInfo>()
-  const definitions = new Map<string, JsonObject>()
-  const errors: string[] = []
-  const files = [
-    { state: global, scope: 'global' as const },
-    ...(project ? [{ state: project, scope: 'project' as const }] : [])
-  ]
-  for (const { state, scope } of files) {
-    if (state.error) errors.push(state.error)
-    for (const [name, raw] of Object.entries(jsonObject(state.data.mcpServers) ?? {})) {
-      const value = jsonObject(raw)
-      if (!value) {
-        errors.push(`MCP server ${name} must be an object.`)
-        continue
-      }
-      const effective = mergePrimeSettings(definitions.get(name) ?? {}, value)
-      definitions.set(name, effective)
-      const info = serverInfo(name, effective, scope, state.path)
-      if (servers.has(name)) info.override = state.path
-      servers.set(name, info)
-    }
+  const servers: McpServerInfo[] = []
+  const errors = global.error ? [global.error] : []
+  for (const [name, raw] of Object.entries(jsonObject(global.data.mcpServers) ?? {})) {
+    const value = jsonObject(raw)
+    if (value) servers.push(serverInfo(name, value, global.path))
+    else errors.push(`MCP server ${name} must be an object.`)
   }
   return {
-    servers: [...servers.values()],
+    servers,
     errors,
     autoEnableCodemode: false,
     globalPath: global.path,
-    projectPath: project?.path ?? null,
-    projectConfig: project?.path ?? null,
+    projectPath: null,
+    projectConfig: null,
     builtinDisabled: false
   }
 }
@@ -93,12 +76,11 @@ export async function primeMcpServer(
   name: string,
   scope: SettingsScope
 ): Promise<McpServerDraft> {
-  const state = await readPrimeJson(primeSettingsPath(scope, cwd))
+  if (scope === 'project') throw new Error(GLOBAL_SERVERS_ONLY)
+  const state = await readPrimeJson(primeSettingsPath('global', cwd))
   const raw = jsonObject(jsonObject(state.data.mcpServers)?.[name])
   if (!raw) throw new Error('This MCP server is no longer configured.')
-  const global = scope === 'project' ? await readPrimeJson(primeSettingsPath('global', cwd)) : null
-  const inherited = jsonObject(jsonObject(global?.data.mcpServers)?.[name]) ?? {}
-  const value = maskPrimeSecrets(mergePrimeSettings(inherited, raw))
+  const value = maskPrimeSecrets(raw)
   const env = Object.fromEntries(
     Object.entries(jsonObject(value.env) ?? {}).flatMap(([key, reference]) => {
       const variable = jsonObject(reference)?.env
@@ -143,6 +125,7 @@ function nativeEnvironment(values: Record<string, string> | undefined): JsonObje
 
 export async function savePrimeMcpServer(args: SaveMcpServerArgs): Promise<McpOverview> {
   const { server } = args
+  if (args.scope === 'project') throw new Error(GLOBAL_SERVERS_ONLY)
   if (!SERVER_NAME.test(server.name))
     throw new Error('Use an MCP name with letters, digits, - or _.')
   assertSafeKey(server.name)
@@ -154,13 +137,10 @@ export async function savePrimeMcpServer(args: SaveMcpServerArgs): Promise<McpOv
   } else if (!server.command?.trim()) {
     throw new Error('Enter the MCP server command.')
   }
-  const global =
-    args.scope === 'project' ? await readPrimeJson(primeSettingsPath('global', args.cwd)) : null
-  await updatePrimeJson(primeSettingsPath(args.scope, args.cwd), (current) => {
+  await updatePrimeJson(primeSettingsPath('global', args.cwd), (current) => {
     const servers = { ...(jsonObject(current.mcpServers) ?? {}) }
     const previousName = args.previousName ?? server.name
-    const inherited = jsonObject(jsonObject(global?.data.mcpServers)?.[previousName]) ?? {}
-    const previous = mergePrimeSettings(inherited, jsonObject(servers[previousName]) ?? {})
+    const previous = jsonObject(servers[previousName]) ?? {}
     const next: JsonObject = { ...previous, type: server.transport, enabled: server.enabled }
     for (const key of ['command', 'args', 'cwd', 'env', 'url', 'headers', 'oauth', 'callTimeoutMs'])
       delete next[key]
@@ -186,6 +166,7 @@ export async function savePrimeMcpServer(args: SaveMcpServerArgs): Promise<McpOv
   return primeMcpOverview(args.cwd)
 }
 
+/** `local` removes an entry from the project's settings, where Engine 2 starts no servers. */
 export async function removePrimeMcpServer(
   cwd: string | null,
   name: string,
@@ -209,24 +190,12 @@ export async function updatePrimeMcpServer(
   if (patch.exposure && patch.exposure !== 'direct') {
     throw new Error('Engine 2 exposes MCP tools directly.')
   }
-  const overview = await primeMcpOverview(cwd)
-  const server = overview.servers.find((candidate) => candidate.name === name)
-  if (!server) throw new Error('This MCP server is no longer configured.')
-  const scope = patch.projectOverride
-    ? 'project'
-    : server.scope === 'project'
-      ? 'project'
-      : 'global'
-  const sourceState = await readPrimeJson(server.source)
-  const sourceEntry = jsonObject(jsonObject(sourceState.data.mcpServers)?.[name]) ?? {}
-  await updatePrimeJson(primeSettingsPath(scope, cwd), (current) => {
+  if (patch.projectOverride) throw new Error(GLOBAL_SERVERS_ONLY)
+  await updatePrimeJson(primeSettingsPath('global', cwd), (current) => {
     const servers = { ...(jsonObject(current.mcpServers) ?? {}) }
-    if (patch.projectOverride === 'clear') delete servers[name]
-    else {
-      const entry = { ...(jsonObject(servers[name]) ?? sourceEntry) }
-      if (patch.enabled !== undefined) entry.enabled = patch.enabled
-      servers[name] = entry
-    }
+    const entry = jsonObject(servers[name])
+    if (!entry) throw new Error('This MCP server is no longer configured.')
+    servers[name] = patch.enabled === undefined ? entry : { ...entry, enabled: patch.enabled }
     return { ...current, mcpServers: servers }
   })
   return primeMcpOverview(cwd)

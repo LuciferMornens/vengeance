@@ -1,8 +1,8 @@
 diff --git a/crates/pa-core/src/cron/store/state.rs b/crates/pa-core/src/cron/store/state.rs
-index 30e85e71b..9082376cb 100644
+index 3200d8cef..75444144a 100644
 --- a/crates/pa-core/src/cron/store/state.rs
 +++ b/crates/pa-core/src/cron/store/state.rs
-@@ -113,7 +113,9 @@ pub(crate) fn resolve_path(path: &str) -> String {
+@@ -156,7 +156,9 @@ pub(crate) fn resolve_path(path: &str) -> String {
      for component in components {
          resolved.push(component);
      }
@@ -14,10 +14,10 @@ index 30e85e71b..9082376cb 100644
  
  pub(crate) fn compare_optional_iso(left: Option<&str>, right: Option<&str>) -> std::cmp::Ordering {
 diff --git a/crates/pa-core/src/session/window.rs b/crates/pa-core/src/session/window.rs
-index 4f43f827c..761ab057c 100644
+index 5eed5bd69..da29ba8f9 100644
 --- a/crates/pa-core/src/session/window.rs
 +++ b/crates/pa-core/src/session/window.rs
-@@ -204,13 +204,33 @@ impl WindowedSessionStore {
+@@ -231,13 +231,33 @@ impl WindowedSessionStore {
      ///
      /// The two internal `expect`s cannot fire (rows parse first; the header is proven).
      pub fn open(path: &Path) -> io::Result<Option<Self>> {
@@ -57,7 +57,7 @@ index 4f43f827c..761ab057c 100644
          let mut reads = WindowReadStats::default();
          if let Some(snapshot) = window_cache::load(path, &file, &mut reads) {
 diff --git a/crates/pa-core/src/session/window_cache.rs b/crates/pa-core/src/session/window_cache.rs
-index 5fff3f2ed..f04e562af 100644
+index c76cdfc86..0d03e170c 100644
 --- a/crates/pa-core/src/session/window_cache.rs
 +++ b/crates/pa-core/src/session/window_cache.rs
 @@ -2,7 +2,9 @@
@@ -153,8 +153,8 @@ index 5fff3f2ed..f04e562af 100644
 +}
  /// The snapshot format version: a sidecar serves only at exactly this
  /// version (any other version is rebuilt by the full walk). A served
- /// snapshot's `WindowStats` already folds the child usage attributions,
-@@ -198,7 +244,7 @@ fn file_tail_is_newline(path: &Path) -> io::Result<bool> {
+ /// snapshot's `WindowStats` already folds the child usage attributions and
+@@ -199,7 +245,7 @@ fn file_tail_is_newline(path: &Path) -> io::Result<bool> {
  ///
  /// The durable append's I/O error; a failed incremental certification is dropped.
  pub fn append_cached(path: &Path, bytes: &[u8], ownership: AppendOwnership) -> io::Result<()> {
@@ -163,7 +163,7 @@ index 5fff3f2ed..f04e562af 100644
      // The torn-tail boundary (the append-only reopen's belt): an
      // unterminated final row - a crashed append the repair failed to
      // re-terminate, its errors swallowed - must not merge with the first
-@@ -217,7 +263,16 @@ pub fn append_cached(path: &Path, bytes: &[u8], ownership: AppendOwnership) -> i
+@@ -218,7 +264,16 @@ pub fn append_cached(path: &Path, bytes: &[u8], ownership: AppendOwnership) -> i
          }
          return Ok(());
      }
@@ -181,7 +181,7 @@ index 5fff3f2ed..f04e562af 100644
      let Ok(text) = std::str::from_utf8(bytes) else {
          return Ok(());
      };
-@@ -257,6 +312,30 @@ pub fn append_cached(path: &Path, bytes: &[u8], ownership: AppendOwnership) -> i
+@@ -258,6 +313,30 @@ pub fn append_cached(path: &Path, bytes: &[u8], ownership: AppendOwnership) -> i
      Ok(())
  }
  
@@ -331,27 +331,10 @@ index 000000000..0df0bb972
 +    );
 +}
 diff --git a/crates/pa-daemon/src/lease.rs b/crates/pa-daemon/src/lease.rs
-index 874ddfac7..3266689ea 100644
+index 3d11babe2..8a1a96415 100644
 --- a/crates/pa-daemon/src/lease.rs
 +++ b/crates/pa-daemon/src/lease.rs
-@@ -69,14 +69,9 @@ impl SessionAlreadyActiveError {
-     }
- }
- 
-+#[must_use]
- pub fn canonical_session_path(path: &Path) -> PathBuf {
--    match path.canonicalize() {
--        Ok(canonical) => canonical,
--        Err(_) => match path.parent().map(std::path::Path::canonicalize) {
--            Some(Ok(parent)) => parent.join(path.file_name().unwrap_or_default()),
--            _ => path.to_path_buf(),
--        },
--    }
-+    pa_types::platform::paths::canonical_path(path)
- }
- 
- /// `proc:<starttime>` start identity (TS `getProcessStartId`); shared with
-@@ -606,11 +601,12 @@ mod tests {
+@@ -621,11 +621,12 @@ mod tests {
  
      #[test]
      fn process_start_id_reflects_the_platform_ladder() {

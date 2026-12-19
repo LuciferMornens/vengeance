@@ -69,6 +69,10 @@ export function PackagesSection() {
   const scope = useSettings((s) => s.scope)
   const hasProject = useSettings((s) => !!s.snapshot?.project)
   const engine = useSettings((s) => s.engine)
+  // Engine 2 activates the global settings' packages only: a repository can supply its project's
+  // settings, so the packages listed there never load and can only be removed.
+  const projectPackagesLoad = engine !== 'prime'
+  const projectInstalls = hasProject && projectPackagesLoad
   const capabilities = useEngineCapabilities(engine)
   const canDiscover = !!capabilities?.packages && capabilities.extensionUi
   const discover = () => useApp.getState().openSettings('extensions', engine)
@@ -124,7 +128,7 @@ export function PackagesSection() {
       'install',
       `Installing ${friendlyExtensionName(value)}`,
       value,
-      installScope === 'project'
+      projectInstalls && installScope === 'project'
     )
     setSource('')
   }
@@ -162,11 +166,12 @@ export function PackagesSection() {
   const renderPackage = (pkg: PackageInfo) => {
     const Icon = KIND_ICON[pkg.kind]
     const url = packageUrl(pkg)
+    const inactive = pkg.scope === 'project' && !projectPackagesLoad
     return (
       <Row
         key={`${pkg.scope}:${pkg.source}`}
         settingKey={`package.${pkg.name}`}
-        dimmed={pkg.disabled}
+        dimmed={!inactive && pkg.disabled}
         label={
           <span className="flex items-center gap-3">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-card bg-surface-3 text-fg-2 shadow-[var(--highlight),0_0_0_1px_var(--hairline)]">
@@ -178,36 +183,47 @@ export function PackagesSection() {
           </span>
         }
         badges={
-          <>
-            {pkg.version && (
-              <span className="tabular font-mono text-xs text-fg-3">{pkg.version}</span>
-            )}
-            {pkg.awaitingTrust && <Badge tone="info">Not loaded · folder not trusted</Badge>}
-            {!pkg.installed && !pkg.awaitingTrust && <Badge tone="warning">Not installed</Badge>}
-            {pkg.filtered && !pkg.disabled && <Badge>Filtered</Badge>}
-            {pkg.disabled && <Badge>Disabled</Badge>}
-          </>
+          inactive ? (
+            <Badge>Not loaded</Badge>
+          ) : (
+            <>
+              {pkg.version && (
+                <span className="tabular font-mono text-xs text-fg-3">{pkg.version}</span>
+              )}
+              {pkg.awaitingTrust && <Badge tone="info">Not loaded · folder not trusted</Badge>}
+              {!pkg.installed && !pkg.awaitingTrust && <Badge tone="warning">Not installed</Badge>}
+              {pkg.filtered && !pkg.disabled && <Badge>Filtered</Badge>}
+              {pkg.disabled && <Badge>Disabled</Badge>}
+            </>
+          )
         }
         description={
           <span className="ml-11 block">
             {pkg.description && <span className="line-clamp-1 text-fg-3">{pkg.description}</span>}
             <span className="text-xs text-fg-3">
-              <span className="font-mono">{pkg.name}</span> ·{' '}
-              <ResourceCounts resources={pkg.resources} />
+              <span className="font-mono">{pkg.name}</span>
+              {!inactive && (
+                <>
+                  {' · '}
+                  <ResourceCounts resources={pkg.resources} />
+                </>
+              )}
             </span>
           </span>
         }
       >
         <div className="flex items-center gap-1.5">
-          <Tooltip content={pkg.disabled ? 'Enable package' : 'Disable without uninstalling'}>
-            <span>
-              <Switch
-                aria-label={`Enable ${pkg.displayName}`}
-                checked={!pkg.disabled}
-                onCheckedChange={(on) => void setEnabled(pkg, on)}
-              />
-            </span>
-          </Tooltip>
+          {!inactive && (
+            <Tooltip content={pkg.disabled ? 'Enable package' : 'Disable without uninstalling'}>
+              <span>
+                <Switch
+                  aria-label={`Enable ${pkg.displayName}`}
+                  checked={!pkg.disabled}
+                  onCheckedChange={(on) => void setEnabled(pkg, on)}
+                />
+              </span>
+            </Tooltip>
+          )}
           <DropdownMenu
             align="end"
             trigger={
@@ -216,7 +232,7 @@ export function PackagesSection() {
               </IconButton>
             }
             items={[
-              ...(pkg.kind !== 'local'
+              ...(pkg.kind !== 'local' && !inactive
                 ? [
                     {
                       label: 'Update',
@@ -286,7 +302,7 @@ export function PackagesSection() {
           spellCheck={false}
           className="h-8 flex-1 bg-transparent font-mono text-sm shadow-none focus:shadow-none"
         />
-        {hasProject && (
+        {projectInstalls && (
           <SegmentedControl
             size="sm"
             value={installScope}
@@ -377,13 +393,15 @@ export function PackagesSection() {
             )}
             {user.map(renderPackage)}
           </Group>
-          {hasProject && (
+          {hasProject && (projectPackagesLoad || project.length > 0) && (
             <Group
               title="This project"
               description={
-                awaitingTrust
-                  ? 'Listed in the project’s settings. They load once you trust this folder.'
-                  : 'Listed in the project’s settings and installed when a session first starts here.'
+                !projectPackagesLoad
+                  ? 'Listed in the project’s settings, which Engine 2 never loads packages from. To use one, install it globally.'
+                  : awaitingTrust
+                    ? 'Listed in the project’s settings. They load once you trust this folder.'
+                    : 'Listed in the project’s settings and installed when a session first starts here.'
               }
               actions={
                 awaitingTrust && (

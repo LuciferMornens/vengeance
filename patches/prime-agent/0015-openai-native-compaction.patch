@@ -1,5 +1,5 @@
 diff --git a/crates/pa-ai/src/lib.rs b/crates/pa-ai/src/lib.rs
-index 3f3de13c9..f04d2b39a 100644
+index 1828ba6b4..168b142a9 100644
 --- a/crates/pa-ai/src/lib.rs
 +++ b/crates/pa-ai/src/lib.rs
 @@ -10,6 +10,7 @@
@@ -243,7 +243,7 @@ index 000000000..2175f6f3a
 +    }
 +}
 diff --git a/crates/pa-ai/src/providers/openai_responses_shared.rs b/crates/pa-ai/src/providers/openai_responses_shared.rs
-index d26d893a9..3c6a74c09 100644
+index de0295d09..28bba7c63 100644
 --- a/crates/pa-ai/src/providers/openai_responses_shared.rs
 +++ b/crates/pa-ai/src/providers/openai_responses_shared.rs
 @@ -162,6 +162,12 @@ pub fn convert_responses_messages(
@@ -260,7 +260,7 @@ index d26d893a9..3c6a74c09 100644
              Message::User(user) => match &user.content {
                  UserMessageContent::Text(text) => messages.push(json!({
 diff --git a/crates/pa-ai/src/providers/openai_responses_stream.rs b/crates/pa-ai/src/providers/openai_responses_stream.rs
-index ea6874782..9d04b8b45 100644
+index 2cb3772fc..8a4afb4c5 100644
 --- a/crates/pa-ai/src/providers/openai_responses_stream.rs
 +++ b/crates/pa-ai/src/providers/openai_responses_stream.rs
 @@ -81,6 +81,7 @@ impl<'a> ResponsesStreamProcessor<'a> {
@@ -272,10 +272,10 @@ index ea6874782..9d04b8b45 100644
              .get("type")
              .and_then(|value| value.as_str())
 diff --git a/crates/pa-core/src/session/mod.rs b/crates/pa-core/src/session/mod.rs
-index 048ff8f42..63d2ceeca 100644
+index 4d7e59d1f..399597db5 100644
 --- a/crates/pa-core/src/session/mod.rs
 +++ b/crates/pa-core/src/session/mod.rs
-@@ -472,6 +472,11 @@ pub fn build_session_context(entries: &[FileEntry], leaf_id: Option<&str>) -> Se
+@@ -473,6 +473,11 @@ pub fn build_session_context(entries: &[FileEntry], leaf_id: Option<&str>) -> Se
          };
          messages.push(AgentMessage::CompactionSummary(CompactionSummaryMessage {
              summary: payload.summary,
@@ -288,7 +288,7 @@ index 048ff8f42..63d2ceeca 100644
              retained_message_count: Some(retained.len() as u64),
              custom_instructions: payload.custom_instructions,
 diff --git a/crates/pa-core/src/session_engine/branch_summarization.rs b/crates/pa-core/src/session_engine/branch_summarization.rs
-index 5f51067df..48a9342bf 100644
+index 64ccdfb97..444b506fd 100644
 --- a/crates/pa-core/src/session_engine/branch_summarization.rs
 +++ b/crates/pa-core/src/session_engine/branch_summarization.rs
 @@ -135,6 +135,7 @@ fn get_message_from_entry(entry: &FileEntry) -> Option<AgentMessage> {
@@ -300,7 +300,7 @@ index 5f51067df..48a9342bf 100644
                  retained_message_count: None,
                  custom_instructions: payload.custom_instructions.clone(),
 diff --git a/crates/pa-core/src/session_engine/compact_session.rs b/crates/pa-core/src/session_engine/compact_session.rs
-index 0133767ed..dc125d00c 100644
+index bd88d4357..ccd690056 100644
 --- a/crates/pa-core/src/session_engine/compact_session.rs
 +++ b/crates/pa-core/src/session_engine/compact_session.rs
 @@ -127,6 +127,7 @@ pub enum CompactOutcome {
@@ -311,7 +311,16 @@ index 0133767ed..dc125d00c 100644
      /// The session leaf at prepare: the commit is valid while the active
      /// branch still grows through it with no compaction between.
      prefix_leaf: Option<String>,
-@@ -210,8 +211,25 @@ pub(crate) fn prepare_attempt(
+@@ -152,7 +153,7 @@ pub(crate) struct PreparedCompaction {
+ pub(crate) struct SummaryBill(std::sync::Mutex<Option<super::model_usage::ModelUsage>>);
+ 
+ impl SummaryBill {
+-    fn add(&self, model: &pa_types::ai::Model, usage: Option<&pa_types::ai::Usage>) {
++    pub(super) fn add(&self, model: &pa_types::ai::Model, usage: Option<&pa_types::ai::Usage>) {
+         let Some(usage) = usage else {
+             return;
+         };
+@@ -238,8 +239,25 @@ pub(crate) fn prepare_attempt(
      file_op_messages.extend(turn_prefix_messages.iter().cloned());
      let details: CompactionDetails =
          details_for(&file_op_messages, &entries, prev_compaction_index);
@@ -338,10 +347,10 @@ index 0133767ed..dc125d00c 100644
          cut,
          previous_summary,
 diff --git a/crates/pa-core/src/session_engine/compaction.rs b/crates/pa-core/src/session_engine/compaction.rs
-index 286d2b998..55139f649 100644
+index 5856333c3..9ff9bc759 100644
 --- a/crates/pa-core/src/session_engine/compaction.rs
 +++ b/crates/pa-core/src/session_engine/compaction.rs
-@@ -598,6 +598,7 @@ mod tests {
+@@ -607,6 +607,7 @@ mod tests {
      fn compaction_summary(timestamp: u64) -> AgentMessage {
          AgentMessage::CompactionSummary(pa_types::session::CompactionSummaryMessage {
              summary: "the story so far".to_string(),
@@ -350,38 +359,68 @@ index 286d2b998..55139f649 100644
              retained_message_count: None,
              custom_instructions: None,
 diff --git a/crates/pa-core/src/session_engine/compaction_arms.rs b/crates/pa-core/src/session_engine/compaction_arms.rs
-index 86c21ed72..ebbba9e7d 100644
+index 3054de65e..b9a468200 100644
 --- a/crates/pa-core/src/session_engine/compaction_arms.rs
 +++ b/crates/pa-core/src/session_engine/compaction_arms.rs
-@@ -310,11 +310,18 @@ impl AgentSession {
-                 summary_delta: options.summary_delta.clone(),
-                 semantic_edges: options.semantic_edges.clone(),
+@@ -320,6 +320,8 @@ impl AgentSession {
+                 attempt.history = super::refinement_gate::without_refinements(attempt.history);
+                 attempt.turn_prefix_messages =
+                     super::refinement_gate::without_refinements(attempt.turn_prefix_messages);
++                attempt.native_messages =
++                    super::refinement_gate::without_refinements(attempt.native_messages);
+             }
+             let digest_inputs = self.harness_digest_inputs().await;
+             compaction_trace::trace("compact.digest_captured", &serde_json::Value::Null);
+@@ -340,16 +342,30 @@ impl AgentSession {
+                 bill: crate::session_engine::compact_session::SummaryBill::default(),
              };
--            let mut prepared = crate::session_engine::compact_session::summarize_attempt(
--                &attempt,
--                &attempt_options,
--            )
--            .await?;
-+            let (mut prepared, checkpoint) = tokio::try_join!(
-+                crate::session_engine::compact_session::summarize_attempt(
-+                    &attempt,
-+                    &attempt_options
-+                ),
+             let summarized = unless_aborted(
+-                crate::session_engine::compact_session::summarize_attempt(
+-                    &attempt,
+-                    &attempt_options,
+-                    &summaries.bill,
+-                ),
 +                async {
-+                    Ok::<_, anyhow::Error>(
-+                        Box::pin(self.native_checkpoint(&attempt, &attempt_options)).await,
++                    tokio::try_join!(
++                        crate::session_engine::compact_session::summarize_attempt(
++                            &attempt,
++                            &attempt_options,
++                            &summaries.bill,
++                        ),
++                        async {
++                            Ok::<_, anyhow::Error>(
++                                Box::pin(self.native_checkpoint(
++                                    &attempt,
++                                    &attempt_options,
++                                    &summaries.bill,
++                                ))
++                                .await,
++                            )
++                        }
 +                    )
-+                }
-+            )?;
++                },
+                 options.abort,
+             )
+             .await
+             .and_then(|summarized| summarized);
+-            let mut prepared = match summarized {
++            let (mut prepared, checkpoint) = match summarized {
+                 Ok(prepared) => prepared,
+                 Err(error) => {
+                     // A failed or aborted attempt's resolved calls land before the error returns.
+@@ -357,6 +373,7 @@ impl AgentSession {
+                     return Err(error);
+                 }
+             };
 +            super::native_compaction::attach(&mut prepared, checkpoint);
              // A toggle during the summarizer request must not re-inject the captured digest.
              if !self.harness_refinements_enabled() {
                  prepared.entry.harness_digest = None;
 diff --git a/crates/pa-core/src/session_engine/headless.rs b/crates/pa-core/src/session_engine/headless.rs
-index 7adb48b6f..4b9bf18ac 100644
+index 408a133e8..231b45785 100644
 --- a/crates/pa-core/src/session_engine/headless.rs
 +++ b/crates/pa-core/src/session_engine/headless.rs
-@@ -332,6 +332,7 @@ mod tests {
+@@ -492,6 +492,7 @@ mod tests {
              text_assistant("answer", StopReason::Stop),
              AgentMessage::CompactionSummary(CompactionSummaryMessage {
                  summary: "prior".to_string(),
@@ -390,10 +429,10 @@ index 7adb48b6f..4b9bf18ac 100644
                  retained_message_count: None,
                  custom_instructions: None,
 diff --git a/crates/pa-core/src/session_engine/messages.rs b/crates/pa-core/src/session_engine/messages.rs
-index 197759cb9..4196a4eb7 100644
+index 730702612..7cfe7a6f6 100644
 --- a/crates/pa-core/src/session_engine/messages.rs
 +++ b/crates/pa-core/src/session_engine/messages.rs
-@@ -397,11 +397,23 @@ pub fn convert_to_llm(messages: &[AgentMessage]) -> Vec<AgentMessage> {
+@@ -552,11 +552,23 @@ pub fn convert_to_llm(messages: &[AgentMessage]) -> Vec<AgentMessage> {
                          format!("{HARNESS_DIGEST_PREFIX}{digest}{HARNESS_DIGEST_SUFFIX}\n\n")
                      })
                      .unwrap_or_default();
@@ -421,7 +460,7 @@ index 197759cb9..4196a4eb7 100644
                      timestamp: summary.timestamp,
                      rest: serde_json::Map::default(),
                  })
-@@ -585,6 +597,7 @@ mod tests {
+@@ -740,6 +752,7 @@ mod tests {
              }),
              AgentMessage::CompactionSummary(pa_types::session::CompactionSummaryMessage {
                  summary: "the story".to_string(),
@@ -430,29 +469,29 @@ index 197759cb9..4196a4eb7 100644
                  retained_message_count: None,
                  custom_instructions: None,
 diff --git a/crates/pa-core/src/session_engine/mod.rs b/crates/pa-core/src/session_engine/mod.rs
-index 42de34607..7ccd56163 100644
+index f08bfd26b..70bcdff25 100644
 --- a/crates/pa-core/src/session_engine/mod.rs
 +++ b/crates/pa-core/src/session_engine/mod.rs
-@@ -51,6 +51,7 @@ pub mod turn_boundary;
+@@ -58,6 +58,7 @@ pub mod usage_store;
+ 
  mod admission;
  mod compaction_arms;
- mod model_selection;
 +mod native_compaction;
  mod wiring;
  
  use std::sync::Arc;
 diff --git a/crates/pa-core/src/session_engine/native_compaction.rs b/crates/pa-core/src/session_engine/native_compaction.rs
 new file mode 100644
-index 000000000..370563562
+index 000000000..c2b44114e
 --- /dev/null
 +++ b/crates/pa-core/src/session_engine/native_compaction.rs
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,112 @@
 +//! Optional native checkpoint alongside the durable, portable text summary.
 +use pa_ai::types::{Context, SimpleStreamOptions, StreamOptions, Tool, Usage};
 +use serde_json::Value;
 +
 +use super::{
-+    compact_session::{CompactOptions, CompactionAttempt, PreparedCompaction},
++    compact_session::{CompactOptions, CompactionAttempt, PreparedCompaction, SummaryBill},
 +    AgentSession,
 +};
 +
@@ -461,6 +500,7 @@ index 000000000..370563562
 +        &self,
 +        attempt: &CompactionAttempt,
 +        options: &CompactOptions<'_>,
++        bill: &SummaryBill,
 +    ) -> Option<(Value, Usage)> {
 +        if std::env::var("VENGEANCE_NATIVE_COMPACTION").as_deref() == Ok("off")
 +            || !pa_ai::native_compaction::supported(&options.model)
@@ -530,13 +570,18 @@ index 000000000..370563562
 +                ..Default::default()
 +            },
 +        );
-+        match options.abort {
++        let checkpoint = match options.abort {
 +            Some(signal) => pa_agent::abort::race_with_abort(request, signal)
 +                .await
 +                .ok()
 +                .flatten(),
 +            None => request.await,
++        };
++        // A resolved checkpoint call bills with the attempt, whatever its outcome.
++        if let Some((_, usage)) = &checkpoint {
++            bill.add(&options.model, Some(usage));
 +        }
++        checkpoint
 +    }
 +}
 +
@@ -554,10 +599,10 @@ index 000000000..370563562
 +    prepared.entry.usage = Some(*total);
 +}
 diff --git a/crates/pa-core/src/session_engine/refinement_gate.rs b/crates/pa-core/src/session_engine/refinement_gate.rs
-index 57b2700c3..02b306dd0 100644
+index abead5592..c5656212e 100644
 --- a/crates/pa-core/src/session_engine/refinement_gate.rs
 +++ b/crates/pa-core/src/session_engine/refinement_gate.rs
-@@ -208,6 +208,7 @@ mod tests {
+@@ -246,6 +246,7 @@ mod tests {
              custom_instructions: None,
              harness_digest: Some("saved memory".to_string()),
              harness_state_fingerprint: Some("fp".to_string()),
@@ -566,10 +611,10 @@ index 57b2700c3..02b306dd0 100644
          };
          let mut expected = summary.clone();
 diff --git a/crates/pa-types/src/session.rs b/crates/pa-types/src/session.rs
-index 0f266c36b..7d98a9092 100644
+index 5884ce9bb..0aecc58eb 100644
 --- a/crates/pa-types/src/session.rs
 +++ b/crates/pa-types/src/session.rs
-@@ -116,6 +116,9 @@ pub struct BranchSummaryMessage {
+@@ -128,6 +128,9 @@ pub struct BranchSummaryMessage {
  #[serde(rename_all = "camelCase")]
  pub struct CompactionSummaryMessage {
      pub summary: String,

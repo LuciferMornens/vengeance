@@ -1,8 +1,15 @@
 import { strict as assert } from 'node:assert'
-import type { JsonObject } from '@shared/api/settings'
+import type { JsonObject, ProviderInfo } from '@shared/api/settings'
 import { maskModelsSecrets, restoreModelsSecrets, unresolvedSecretProviders } from '../../src/main/features/settings/models-secrets'
 import { SECRET_MASK } from '../../src/main/features/settings/secrets'
 import { signInPlan } from '../../src/renderer/features/settings/provider-name'
+import {
+  credentialProblem,
+  hasCredential,
+  KEY_COMMAND_FAILED,
+  keyCommandFailed,
+  providerUsable
+} from '../../src/renderer/features/settings/provider-status'
 import { check } from './harness'
 
 const MODEL_HEADER = 'model-header-secret-0001'
@@ -61,4 +68,27 @@ await check('signInPlan (auth-9): the plan comes from the OAuth name, titles sta
   assert.equal(signInPlan({ oauth: { name: 'Kimi Code (subscription)', subscription: true } }), null)
   assert.equal(signInPlan({ oauth: { name: 'OpenRouter OAuth', subscription: false } }), null)
   assert.equal(signInPlan({}), null)
+})
+
+await check('a saved key command that gives no key stays listed as failed, so it can be replaced or removed', () => {
+  const failed: ProviderInfo = {
+    id: 'openrouter',
+    name: 'OpenRouter',
+    apiKey: { name: 'API key', interactive: true },
+    status: { configured: false, source: 'stored', usingOAuth: false },
+    stored: { type: 'api_key', command: true },
+    envVars: [],
+    modelCount: 3,
+    availableCount: 0
+  }
+  const working = { ...failed, status: { ...failed.status, configured: true }, availableCount: 3 }
+  assert.equal(keyCommandFailed(failed), true)
+  assert.equal(hasCredential(failed), true)
+  assert.equal(providerUsable(failed), false)
+  assert.equal(credentialProblem(failed), KEY_COMMAND_FAILED)
+  assert.equal(keyCommandFailed(working), false)
+  assert.equal(credentialProblem(working), null)
+  // A plain key the engine does not use, or a command overridden by the environment, is no failed command.
+  assert.equal(keyCommandFailed({ ...failed, stored: { type: 'api_key', hint: 'sk-…0000' } }), false)
+  assert.equal(keyCommandFailed({ ...failed, status: { ...failed.status, source: 'environment' } }), false)
 })

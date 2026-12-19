@@ -210,6 +210,14 @@ try {
   assert.ok(isAlive(before.pid), 'composer Stop ends the turn, not the resident')
   console.log('  ✓ working Close keeps the request alive; composer Stop ends only its turn')
 
+  // Engine 2 lets a starting kernel finish before it stops the session, and the first start in this
+  // suite's new kernel environment installs it (half a minute here): the Stop is timed on its own.
+  await waitFor(
+    async () =>
+      (await application.invoke('engine:bridge', agentId, { op: 'mcp' }, undefined))?.live,
+    'the session kernel is running',
+    READY_TIMEOUT_MS
+  )
   await closeTab(application, agentId)
   const confirmation = await stopDialog(application)
   await confirmation.getByText(/saved conversation remains in your history/).waitFor()

@@ -185,17 +185,18 @@ await check(
 await check(
   'settings comparisons ignore object key order and isolate the changed file scope',
   () => {
+    // Engine 2 reads its shell prefix from the global file only, so the project's edit of it is no change.
     const before = snapshot(
       { compaction: { modelOverrides: { first: { enabled: true, reserveTokens: 100 } } } },
-      { data: { shellCommandPrefix: 'first' }, trusted: true }
+      { data: { shellCommandPrefix: 'first', subagentDefaultModel: 'first' }, trusted: true }
     )
     const after = snapshot(
       { compaction: { modelOverrides: { first: { reserveTokens: 100, enabled: true } } } },
-      { data: { shellCommandPrefix: 'second' }, trusted: true }
+      { data: { shellCommandPrefix: 'second', subagentDefaultModel: 'second' }, trusted: true }
     )
     assert.deepEqual(changedSettings(before, after, 'pi', 'global'), [])
     assert.deepEqual(keysOf(changedSettings(before, after, 'prime', 'project')), [
-      'shellCommandPrefix'
+      'subagentDefaultModel'
     ])
     assert.deepEqual(changedSettings(before, after, 'prime', 'global'), [])
   }
@@ -208,7 +209,7 @@ await check(
     const unset = snapshot(
       { shellPath: null, telemetry: { enabled: null, localMirror: null } },
       {
-        data: { shellCommandPrefix: null, retry: { maxRetries: null } },
+        data: { subagentDefaultModel: null, retry: { maxRetries: null } },
         trusted: true
       }
     )
@@ -217,13 +218,13 @@ await check(
     const configured = snapshot(
       { shellPath: 'shell.exe' },
       {
-        data: { shellCommandPrefix: 'prefix' },
+        data: { subagentDefaultModel: 'model' },
         trusted: true
       }
     )
     assert.deepEqual(keysOf(changedSettings(configured, unset, 'prime', 'global')), ['shellPath'])
     assert.deepEqual(keysOf(changedSettings(configured, unset, 'prime', 'project')), [
-      'shellCommandPrefix'
+      'subagentDefaultModel'
     ])
     assert.deepEqual(keysOf(changedSettings(absent, unset, 'pi', 'global')), ['shellPath'])
   }

@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync, watch } from 'node:fs'
 import { join } from 'node:path'
 import type { SettingsChangeArea } from '@shared/api/settings'
 import { appState } from '../../app-state'
-import { watchTree, type TreeWatcher } from '../../watch-tree'
+import { watchablePath, watchTree, type TreeWatcher } from '../../watch-tree'
 import { agentDir, projectRoot } from './agent-dir'
 import {
   agentDirArea,
@@ -200,7 +200,7 @@ export class ConfigWatcher {
       try {
         const watcher = tree
           ? watchTree(dir, watchedConfigFolder, listener)
-          : watch(dir, { persistent: false }, listener)
+          : watch(watchablePath(dir), { persistent: false }, listener)
         current = watcher
         watcher.on('error', (error) => {
           watcher.close()

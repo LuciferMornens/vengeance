@@ -1,8 +1,8 @@
 diff --git a/crates/pa-daemon/src/agent_engine/session_engine_impl.rs b/crates/pa-daemon/src/agent_engine/session_engine_impl.rs
-index f25efe14d..06a181dbc 100644
+index a3be7b91c..bd9761476 100644
 --- a/crates/pa-daemon/src/agent_engine/session_engine_impl.rs
 +++ b/crates/pa-daemon/src/agent_engine/session_engine_impl.rs
-@@ -245,7 +245,14 @@ impl SessionEngine for AgentSessionEngine {
+@@ -260,7 +260,14 @@ impl SessionEngine for AgentSessionEngine {
      }
  
      fn creation_model(&self) -> Option<(String, String)> {
