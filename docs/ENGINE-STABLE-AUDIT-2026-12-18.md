@@ -244,7 +244,7 @@ The final lock stages pi with payload hash
 `c876880b455267479e1b3b22aa39f6e3f67a775876649e1d0311508a44680e8a` with rustc 1.98.1.
 
 `npm run typecheck` and `npm run build` pass, and the build's prebuild verifies both staged engines and
-the helper. `npm run checks` passes 375 checks, typechecks the bridge against the staged pi 1.10.0
+the helper. `npm run checks` passes 376 checks, typechecks the bridge against the staged pi 1.10.0
 types, and passes the native kernel, Mach-O and Intel wheel checks with the new wheel pins.
 `npm run shots` passes all 419 screenshots; its one renderer error is the malformed frame that
 `transcript-recovery` sends on purpose. The screenshots show Engine 2's inbox settings, its global
@@ -298,6 +298,20 @@ The run's other 85 suites passed on the build before the final fixes.
 
 `npm run dist:qa -- --dir` builds the unpacked app, and `shell/packaged` and `engines/packaged` pass
 on it. Live provider QA was not run: it needs paid keys and explicit approval.
+
+The release PR's CI found three faults that local qualification on Windows could not see:
+
+- dtolnay/rust-toolchain's `v1` tag had moved past the pinned hash, so zizmor failed the workflow
+  lint. The workflows now pin the tag's new commit, whose `action.yml` is unchanged.
+- Node's libuv aborts the whole process at the first change under a folder written with 8.3 short
+  names, as `%TEMP%` is on the Windows runners (`C:\Users\RUNNER~1\...`), so the new
+  `sessions-watcher` check crashed the Windows checks. Electron's runtime reports such changes, so
+  the app was not affected. Every folder watch now uses the folder's long path, and the new
+  `watch-tree` check watches a short-named folder on purpose.
+- The macOS 15 Intel runner image now ships Homebrew's rustup, which keeps no cargo proxy in
+  `$CARGO_HOME/bin`. The engines build fell back to the bare name `cargo`, and the Engine 2 wheel
+  build, which puts only cargo's folder on PATH, could not find it. The fallback now asks
+  `rustup which` for the pinned toolchain's own binaries.
 
 ## Known gaps
 

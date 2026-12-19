@@ -81,7 +81,14 @@ function rustTool(name) {
     'bin',
     executableName(name, hostKey)
   )
-  return existsSync(installed) ? installed : name
+  if (existsSync(installed)) return installed
+  // A package manager's rustup (Homebrew's on macOS runners) keeps its proxies elsewhere. The pinned toolchain's own
+  // binary keeps builds that put only the tool's folder on PATH, as the Engine 2 wheels do, able to find it.
+  try {
+    return run('rustup', ['which', name], { stdio: 'pipe' })
+  } catch {
+    return name
+  }
 }
 
 export function cargoPath() {
