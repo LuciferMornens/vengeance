@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { delimiter, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -82,13 +82,16 @@ function rustTool(name) {
     executableName(name, hostKey)
   )
   if (existsSync(installed)) return installed
-  // A package manager's rustup (Homebrew's on macOS runners) keeps its proxies elsewhere. The pinned toolchain's own
-  // binary keeps builds that put only the tool's folder on PATH, as the Engine 2 wheels do, able to find it.
-  try {
-    return run('rustup', ['which', name], { stdio: 'pipe' })
-  } catch {
-    return name
+  // A package manager's rustup (Homebrew's on macOS runners) keeps its proxies beside itself on PATH. Through a proxy,
+  // rustup readies the pinned toolchain once and hands it to every rustc that cargo starts; the toolchain's own cargo
+  // would leave each parallel rustc to resolve and install it. Builds that put only the tool's folder on PATH, as the
+  // Engine 2 wheels do, find both proxies there.
+  const rustup = executableName('rustup', hostKey)
+  for (const folder of (process.env.PATH ?? '').split(delimiter)) {
+    const proxy = join(folder, executableName(name, hostKey))
+    if (folder && existsSync(join(folder, rustup)) && existsSync(proxy)) return proxy
   }
+  return name
 }
 
 export function cargoPath() {

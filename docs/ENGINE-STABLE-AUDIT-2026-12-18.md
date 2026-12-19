@@ -308,10 +308,12 @@ The release PR's CI found three faults that local qualification on Windows could
   `sessions-watcher` check crashed the Windows checks. Electron's runtime reports such changes, so
   the app was not affected. Every folder watch now uses the folder's long path, and the new
   `watch-tree` check watches a short-named folder on purpose.
-- The macOS 15 Intel runner image now ships Homebrew's rustup, which keeps no cargo proxy in
-  `$CARGO_HOME/bin`. The engines build fell back to the bare name `cargo`, and the Engine 2 wheel
-  build, which puts only cargo's folder on PATH, could not find it. The fallback now asks
-  `rustup which` for the pinned toolchain's own binaries.
+- The macOS runner images ship Homebrew's rustup, which keeps its proxies beside itself rather than
+  in `$CARGO_HOME/bin`. The engines build fell back to the bare name `cargo`, and the Engine 2 wheel
+  build, which only mac-x64 runs and which puts only cargo's folder on PATH, could not find it. The
+  toolchain's own cargo was no substitute: without a proxy, each parallel rustc resolved the
+  toolchain itself, and two raced to download a component. The build now finds the proxies beside
+  rustup on PATH.
 
 ## Known gaps
 
