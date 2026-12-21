@@ -65,7 +65,7 @@
     "cmdk": "1.1.1",
     "electron": "44.12.2",
     "electron-builder": "26.18.0",
-    "electron-vite": "5.0.0",
+    "electron-vite": "6.0.0",
     "lucide-react": "1.91.0",
     "mermaid": "12.4.1",
     "motion": "14.14.0",
