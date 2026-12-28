@@ -58,7 +58,7 @@
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/react-virtual": "3.14.34",
     "@types/node": "24.19.5",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "5.2.0",
     "clsx": "2.1.1",
